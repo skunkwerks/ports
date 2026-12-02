@@ -1,0 +1,7 @@
+Everything needed to run the NVIDIA DGX Spark (GB10 SoC) as a large
+language model server on FreeBSD arm64:
+
+- x11/nvidia-kmod-gb10: the GPU kernel modules and NVIDIA's Linux CUDA
+  libraries of the same version
+- x11/nvidia-kmod-gb10-uvm: the unified memory driver CUDA needs
+- misc/vllm-gb10: vLLM in a Linux root, with an rc.d script
