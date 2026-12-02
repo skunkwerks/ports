@@ -1,0 +1,142 @@
+#!/bin/sh
+
+# PROVIDE: vllm_gb10
+# REQUIRE: LOGIN
+# KEYWORD: shutdown
+#
+# vLLM on the NVIDIA GB10 GPU, in the Linux root %%VLLM_ROOT%%.
+# Add these lines to /etc/rc.conf to enable it:
+#
+# vllm_gb10_enable (bool):	Set to YES to start vLLM at boot.  Default: NO
+# vllm_gb10_models (path):	Directory mounted read-only at /models in the
+#				root.  Default: /var/db/models
+# vllm_gb10_model (path):	The checkpoint, relative to vllm_gb10_models.
+#				Default: hf/Qwen3.8-Flash-Next-FP4-Local
+# vllm_gb10_envfile (path):	VAR=value lines for vLLM.
+#				Default: %%PREFIX%%/etc/vllm-gb10/vllm-qwen38.env
+# vllm_gb10_host (addr):	Listen address.  Default: 127.0.0.1
+# vllm_gb10_port (port):	Listen port.  Default: 8000
+# vllm_gb10_gpu_mem (float):	--gpu-memory-utilization.  Default: 0.8
+# vllm_gb10_read_mode (str):	Checkpoint loader read mode.  Default: bounce
+#				(gds does not work on FreeBSD)
+# vllm_gb10_log (path):		Log file.  Default: /var/log/vllm_gb10.log
+#
+# The GPU modules are loaded at start in the order they need and are never
+# unloaded.  vLLM runs as root in the chroot: its libzmq calls
+# sched_setscheduler, which the Linuxulator refuses to other users.
+
+. /etc/rc.subr
+
+name=vllm_gb10
+rcvar=vllm_gb10_enable
+
+load_rc_config $name
+
+: ${vllm_gb10_enable:=NO}
+: ${vllm_gb10_models:=/var/db/models}
+: ${vllm_gb10_model:=hf/Qwen3.8-Flash-Next-FP4-Local}
+: ${vllm_gb10_envfile:=%%PREFIX%%/etc/vllm-gb10/vllm-qwen38.env}
+: ${vllm_gb10_host:=127.0.0.1}
+: ${vllm_gb10_port:=8000}
+: ${vllm_gb10_gpu_mem:=0.8}
+: ${vllm_gb10_read_mode:=bounce}
+: ${vllm_gb10_log:=/var/log/vllm_gb10.log}
+
+R=%%VLLM_ROOT%%
+D=%%PREFIX%%/libexec/vllm-gb10
+NVLINUX=%%NVLINUX%%
+CACHE=%%VLLM_CACHE%%
+KMODDIR=%%KMODDIR%%
+
+pidfile=/var/run/${name}.pid
+procname=/usr/sbin/daemon
+command=/usr/sbin/daemon
+command_args="-f -P ${pidfile} -o ${vllm_gb10_log} -t ${name} \
+    /usr/bin/env D=${D} R=${R} NVLIB=${NVLINUX}/lib64 SHIM=${NVLINUX}/shim.so \
+    DOAS= MODELS=${vllm_gb10_models} VLLM_ENV_FILE=${vllm_gb10_envfile} \
+    VLLM_MODEL=/models/${vllm_gb10_model} HOST=${vllm_gb10_host} \
+    PORT=${vllm_gb10_port} GPUMEM=${vllm_gb10_gpu_mem} \
+    READ_MODE=${vllm_gb10_read_mode} /bin/sh ${D}/vllm-qwen38.sh"
+start_precmd=vllm_gb10_prestart
+stop_cmd=vllm_gb10_stop
+
+# mount_once TYPE OPTIONS SOURCE TARGET
+mount_once()
+{
+	mount -p | awk -v t="$4" '$2 == t { f = 1 } END { exit !f }' && return 0
+	mount -t "$1" ${2:+-o "$2"} "$3" "$4"
+}
+
+vllm_gb10_load()
+{
+	local m
+
+	[ "$(kenv -q gb10smmu.mode)" = 2 ] || kenv gb10smmu.mode=2 > /dev/null
+	[ "$(kenv -q hw.nvidiadrm.modeset)" = 1 ] || kenv hw.nvidiadrm.modeset=1 > /dev/null
+	for m in gb10smmu nvidia_gsp_ga10x_fw nvidia nvidia-modeset dmabuf \
+	    drm nvidia-drm nvidia_linux nvidia-uvm; do
+		kldstat -q -n ${m}.ko && continue
+		kldload ${KMODDIR}/${m}.ko || return 1
+		# the first open of the device boots the GPU firmware
+		if [ ${m} = nvidia ]; then
+			%%LOCALBASE%%/bin/nvrm-info --json > /dev/null || return 1
+		fi
+	done
+}
+
+vllm_gb10_prestart()
+{
+	local m
+
+	for m in linux64 linprocfs linsysfs fdescfs nullfs; do
+		kldload -n ${m} || return 1
+	done
+	vllm_gb10_load || return 1
+	if [ ! -d "${vllm_gb10_models}/${vllm_gb10_model}" ]; then
+		warn "no checkpoint in ${vllm_gb10_models}/${vllm_gb10_model}"
+		return 1
+	fi
+	# caches that make later starts fast; they live outside the package
+	mkdir -p ${CACHE}/cache/sa ${CACHE}/triton
+	mount_once nullfs "" ${CACHE}/cache ${R}/root/.cache || return 1
+	mount_once nullfs "" ${CACHE}/triton ${R}/root/.triton || return 1
+	# the host's driver libraries, as the container toolkit would provide them
+	mount_once nullfs ro ${NVLINUX}/lib64 ${R}/usr/local/nvidia/lib64 || return 1
+}
+
+# vllm serve and its engine core process, which holds the GPU memory; the
+# engine renames itself VLLM::EngineCore
+vllm_gb10_pids()
+{
+	{
+		pgrep -f 'vllm serve|from multiprocessing.spawn import spawn_main'
+		pgrep '^VLLM::'
+	} | sort -u
+}
+
+vllm_gb10_stop()
+{
+	local pid pids n
+
+	pid=$(check_pidfile ${pidfile} ${procname})
+	pids=$(vllm_gb10_pids)
+	if [ -z "${pid}" ] && [ -z "${pids}" ]; then
+		echo "${name} not running?"
+		return 1
+	fi
+	echo "Stopping ${name}."
+	kill -TERM ${pid} ${pids} 2> /dev/null
+	n=0
+	while [ ${n} -lt 60 ] && [ -n "$(vllm_gb10_pids)" ]; do
+		sleep 1
+		n=$((n + 1))
+	done
+	pids=$(vllm_gb10_pids)
+	if [ -n "${pids}" ]; then
+		warn "still running after 60 s, killing ${pids}"
+		kill -KILL ${pids}
+	fi
+	rm -f ${pidfile}
+}
+
+run_rc_command "$1"
