@@ -1090,6 +1090,7 @@
     SUBDIR += ikos
     SUBDIR += imake
     SUBDIR += immanent-checker
+    SUBDIR += impeccable
     SUBDIR += immer
     SUBDIR += imtui
     SUBDIR += include-what-you-use
