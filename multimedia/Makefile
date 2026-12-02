@@ -304,6 +304,7 @@
     SUBDIR += py-av
     SUBDIR += py-av18
     SUBDIR += py-cec
+    SUBDIR += py-demucs
     SUBDIR += py-enzyme
     SUBDIR += py-gstreamer1
     SUBDIR += py-guessit
