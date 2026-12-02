@@ -1,0 +1,5 @@
+TIMESTAMP = 1795783406
+SHA256 (uvm-bsd-4310d5b4b0c8.tar.gz) = b0db2b74084581972a92ba578324ad7eb20649ccd66d795e4620fd895001c31d
+SIZE (uvm-bsd-4310d5b4b0c8.tar.gz) = 299135
+SHA256 (dgx-src-79de5be996dd.tar.gz) = b2cf1063ceb553c08aa224f756dfe2008130f8dccc1103db8550cb20a46d06ee
+SIZE (dgx-src-79de5be996dd.tar.gz) = 134715129
