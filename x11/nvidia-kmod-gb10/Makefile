@@ -34,12 +34,12 @@ GH_TUPLE=	NVIDIA:open-gpu-kernel-modules:${DISTVERSION}:ogkm \
 		freebsd:drm-kmod:${DRM_KMOD_TAG}:drm
 USE_LDCONFIG=	yes
 
-GB10_COMMIT=		3a93f854b8b3ad7b685b9e5894f6ff06a15340c6
+GB10_COMMIT=		0d1b722dd444429e23be3954cf663982ca75a876
 GB10_NAME=		nvidia-gb10-freebsd-${GB10_COMMIT:C/^(.{12}).*/\1/}
 GB10_DISTFILE=		${GB10_NAME}.tar.gz
-# sys/ and include/ of https://git.sr.ht/~dch/src, feature/dgx-spark: the
+# sys/ and include/ of https://git.sr.ht/~dch/src, main: the
 # modules need its LinuxKPI, not the build jail's /usr/src.
-DGXSRC_COMMIT=		79de5be996dd8c96620775f8819e84aa74713658
+DGXSRC_COMMIT=		d5955e158417b4642a2d73cccabb88860e1485e5
 DGXSRC_NAME=		dgx-src-${DGXSRC_COMMIT:C/^(.{12}).*/\1/}
 DGXSRC_DISTFILE=	${DGXSRC_NAME}.tar.gz
 DGXSRC=			${WRKDIR}/${DGXSRC_NAME}

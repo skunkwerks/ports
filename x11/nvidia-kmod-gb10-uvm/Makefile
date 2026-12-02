@@ -34,9 +34,9 @@ PLIST_FILES=	${KMODDIR}/nvidia-uvm.ko \
 UVM_COMMIT=		4310d5b4b0c8020c71eac4dfbac531a025bcde2f
 UVM_NAME=		uvm-bsd-${UVM_COMMIT:C/^(.{12}).*/\1/}
 UVM_DISTFILE=		${UVM_NAME}.tar.gz
-# sys/ and include/ of https://git.sr.ht/~dch/src, feature/dgx-spark, the
+# sys/ and include/ of https://git.sr.ht/~dch/src, main, the
 # same distfile as x11/nvidia-kmod-gb10
-DGXSRC_COMMIT=		79de5be996dd8c96620775f8819e84aa74713658
+DGXSRC_COMMIT=		d5955e158417b4642a2d73cccabb88860e1485e5
 DGXSRC_NAME=		dgx-src-${DGXSRC_COMMIT:C/^(.{12}).*/\1/}
 DGXSRC_DISTFILE=	${DGXSRC_NAME}.tar.gz
 DGXSRC=			${WRKDIR}/${DGXSRC_NAME}
