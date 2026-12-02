@@ -109,7 +109,8 @@ USE_PYTHON=	pep517 autoplist pytest
 # Build the CPU extension using clang (same ABI as PyTorch on FreeBSD).
 # VLLM_TARGET_DEVICE=cpu builds the vllm._C CPU extension.
 # oneDNN (fetched as a distfile) provides optimised GEMM kernels.
-MAKE_ENV+=	VLLM_TARGET_DEVICE=cpu \
+MAKE_ENV+=	LD_STATIC_TLS_EXTRA=4096 \
+		VLLM_TARGET_DEVICE=cpu \
 		CMAKE_ARGS="-DCMAKE_C_COMPILER=${LOCALBASE}/llvm19/bin/clang -DCMAKE_CXX_COMPILER=${LOCALBASE}/llvm19/bin/clang++ -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=TRUE" \
 		FETCHCONTENT_SOURCE_DIR_ONEDNN=${WRKDIR}/oneDNN-3.13
 
