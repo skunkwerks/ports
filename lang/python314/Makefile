@@ -102,6 +102,15 @@ CONFLICTS_INSTALL?=	python314t
 .include "${MASTERDIR}/Makefile.version"
 .include <bsd.port.options.mk>
 
+# LTO emits fp128 libcalls (c_longdouble in _ctypes) after archive resolution,
+# so they end up bound to libgcc_s with GCC_4.6.0 symbol versions. This breaks
+# 'import _ctypes' whenever another libgcc_s (e.g. from gcc ports) is loaded
+# first. Force the helpers to be linked statically from libgcc.a instead.
+.if ${ARCH} == aarch64 && ${PORT_OPTIONS:MLTO}
+CONFIGURE_ENV+=	LIBFFI_CFLAGS="-I${LOCALBASE}/include" \
+		LIBFFI_LIBS="-L${LOCALBASE}/lib -lffi -Wl,-u,__extenddftf2 -Wl,-u,__trunctfdf2"
+.endif
+
 .if ${PORT_OPTIONS:MDEBUG}
 ABIFLAGS:=	d${ABIFLAGS}
 .endif
