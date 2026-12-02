@@ -1,0 +1,11 @@
+TIMESTAMP = 1796115714
+SHA256 (casa/casa-ui-0.0.44.0.tar.xz) = 487469efc3beab27ea81805f466792b8e89a48729efdee290cea8bb6210a092d
+SIZE (casa/casa-ui-0.0.44.0.tar.xz) = 226468
+SHA256 (casa/hex-2.5.3-otp-29.ez) = ac97fb0957a1f1bb4d26ed57cb5fa8d10767a4da8d2383f27ebf63890e2a0e57
+SIZE (casa/hex-2.5.3-otp-29.ez) = 1240722
+SHA256 (casa/casa-ui-deps-0.0.44.0.tar.xz) = d52395cee8120fbd604a5a2a2f63ee2f422bbf0cfd147b7163d56218ebf92f5c
+SIZE (casa/casa-ui-deps-0.0.44.0.tar.xz) = 1864476
+SHA256 (casa/fluxon-3.4.0.tar.xz) = 5bbfb300b9e28a810033fd647a3ac595535c99b3a760e96df3cdd6685177e688
+SIZE (casa/fluxon-3.4.0.tar.xz) = 309940
+SHA256 (casa/casa-ui-assets-0.0.44.0.tar.xz) = b44f69976783f7650ace3fda794dc1684d3b0b307fca6015205c08383ba4a350
+SIZE (casa/casa-ui-assets-0.0.44.0.tar.xz) = 139480
