@@ -1,0 +1,57 @@
+[
+{ type: install
+  message: <<EOM
+Nothing is loaded at boot.  Load the modules by hand, in this order:
+
+  kenv gb10smmu.mode=2
+  kenv hw.nvidiadrm.modeset=1
+  kldload %%KMODDIR%%/gb10smmu.ko
+  kldload %%KMODDIR%%/nvidia_gsp_ga10x_fw.ko
+  kldload %%KMODDIR%%/nvidia.ko
+  nvrm-info --json                  # first open: boots the GPU firmware
+  kldload %%KMODDIR%%/nvidia-modeset.ko
+  kldload %%KMODDIR%%/dmabuf.ko
+  kldload %%KMODDIR%%/drm.ko
+  kldload %%KMODDIR%%/nvidia-drm.ko
+  kldload %%KMODDIR%%/nvidia_linux.ko
+
+Set hw.nvidia.registry.EnableGpuFirmware="1" in /boot/loader.conf.
+Never unload gb10smmu.ko or nvidia-drm.ko; reboot instead.
+
+GB10 tunables (loader.conf or kenv before the kldload; the hw.nvidia_gb10_*
+ones are also sysctls and take effect for new allocations):
+
+  hw.nvidia_gb10_max_page_size  largest system memory page size offered to
+                                the driver core, in bytes, a power of two.
+                                Default 4194304: CUDA buffers get 64 KiB GPU
+                                pages.  4096 gives 4 KiB GPU pages, which is
+                                slower; try it if large allocations fail on
+                                a machine with fragmented memory.
+  hw.nvidia_gb10_dmap_pages     1 (default): take 4 KiB system pages from
+                                the direct map; 0: one kernel mapping each.
+  hw.nvidia_gb10_dmap_units     units above 4 KiB from the direct map:
+                                0 off, 1 write-back only, 2 (default) all
+                                memory attributes.
+  hw.nvidia_gb10_reclaim_run    bytes freed (and their alignment) when a
+                                direct-map unit is missing; default 2097152.
+  hw.nvidia_gb10_reclaim_runs   runs freed per reclaim scan; default 1,
+                                which measured best under vLLM (16 gains
+                                nothing and stalls now and then).
+  hw.nvidia_gb10_dma_bits       diagnostic: limit DMA addresses to this many
+                                bits; 0 (default) is no limit.
+  gb10smmu.mode                 2: identity map for the GPU, needed to boot
+                                the GPU firmware; 1: trap mode, diagnostic.
+  gb10smmu.eats                 1 (default): answer the GPU's ATS requests.
+  hw.nvidiadrm.modeset          1: KMS on; read when nvidia-drm.ko loads.
+EOM
+}
+{ type: install
+  message: <<EOM
+With the LINUX_CUDA option, NVIDIA's Linux libraries of the same driver
+version (libcuda and friends), nvidia-smi and the LD_PRELOAD shim for
+Linux CUDA programs are in %%NVLINUX%%.  They are Linux binaries
+for a Linuxulator root such as misc/vllm-gb10, not for FreeBSD
+programs.  The kernel modules refuse a user space of another version.
+EOM
+}
+]
