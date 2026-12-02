@@ -168,6 +168,7 @@
     SUBDIR += calamares
     SUBDIR += cardano-cli
     SUBDIR += casa
+    SUBDIR += casa-c-agent
     SUBDIR += catatonit
     SUBDIR += catfish
     SUBDIR += catsit
