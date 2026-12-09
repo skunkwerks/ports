@@ -1,0 +1,84 @@
+Fix a panic in podman update, and revert an update the runtime rejects.
+
+update() read c.config.Spec.Linux.Resources without checking
+Spec.Linux, which is nil on FreeBSD, so every podman update and
+every POST to /containers/{id}/update panicked. Backported from
+upstream main.
+
+https://github.com/podman-container-tools/podman/commit/6557882bb5842b908d2acf47e60c24ab65a4912e
+
+--- libpod/container_internal.go.orig	2026-11-10 18:05:28 UTC
++++ libpod/container_internal.go
+@@ -2808,15 +2808,14 @@ func (c *Container) update(updateOptions *entities.Con
+ 		return fmt.Errorf("must provide restart policy if updating restart retries: %w", define.ErrInvalidArg)
+ 	}
+ 
+-	oldResources := new(spec.LinuxResources)
+-	if c.config.Spec.Linux.Resources != nil {
+-		if err := JSONDeepCopy(c.config.Spec.Linux.Resources, oldResources); err != nil {
+-			return err
+-		}
++	oldConfig := new(ContainerConfig)
++	if err := JSONDeepCopy(c.config, oldConfig); err != nil {
++		return err
+ 	}
+-	oldRestart := c.config.RestartPolicy
+-	oldRetries := c.config.RestartRetries
+-	oldRlimits := c.config.Spec.Process.Rlimits
++	oldConfig.rewrite = c.config.rewrite
++	revertConfig := func() {
++		c.config = oldConfig
++	}
+ 
+ 	if updateOptions.RestartPolicy != nil {
+ 		if err := define.ValidateRestartPolicy(*updateOptions.RestartPolicy); err != nil {
+@@ -2869,12 +2868,17 @@ func (c *Container) update(updateOptions *entities.Con
+ 	}
+ 	if err := c.runtime.state.SafeRewriteContainerConfig(c, "", "", c.config); err != nil {
+ 		// Assume DB write failed, revert to old resources block
+-		c.config.Spec.Linux.Resources = oldResources
+-		c.config.RestartPolicy = oldRestart
+-		c.config.RestartRetries = oldRetries
+-		c.config.Spec.Process.Rlimits = oldRlimits
++		revertConfig()
+ 		return err
+ 	}
++	// From here on the new config is in the database, so a failure must
++	// write the old one back, or the next start applies what failed.
++	rollbackConfig := func() {
++		revertConfig()
++		if err := c.runtime.state.RewriteContainerConfig(c, c.config); err != nil {
++			logrus.Errorf("Reverting container %s config after failed update: %v", c.ID(), err)
++		}
++	}
+ 
+ 	if c.ensureState(define.ContainerStateCreated, define.ContainerStateRunning, define.ContainerStatePaused) &&
+ 		(updateOptions.Resources != nil || updateOptions.Env != nil || updateOptions.UnsetEnv != nil || updateOptions.Rlimits != nil) {
+@@ -2882,8 +2886,14 @@ func (c *Container) update(updateOptions *entities.Con
+ 		// To keep inspect accurate we need to update the on-disk OCI spec.
+ 		onDiskSpec, err := c.specFromState()
+ 		if err != nil {
++			rollbackConfig()
+ 			return fmt.Errorf("retrieving on-disk OCI spec to update: %w", err)
+ 		}
++		oldOnDiskSpec := new(spec.Spec)
++		if err := JSONDeepCopy(onDiskSpec, oldOnDiskSpec); err != nil {
++			rollbackConfig()
++			return err
++		}
+ 		if updateOptions.Resources != nil {
+ 			if onDiskSpec.Linux == nil {
+ 				onDiskSpec.Linux = new(spec.Linux)
+@@ -2901,6 +2911,12 @@ func (c *Container) update(updateOptions *entities.Con
+ 		}
+ 
+ 		if err := c.ociRuntime.UpdateContainer(c, updateOptions.Resources); err != nil {
++			// The runtime rejected the update, so do not keep it in the
++			// config either, or the next start fails the same way.
++			rollbackConfig()
++			if rerr := c.saveSpec(oldOnDiskSpec); rerr != nil {
++				logrus.Errorf("Reverting container %s OCI spec after failed update: %v", c.ID(), rerr)
++			}
+ 			return err
+ 		}
+ 	}
