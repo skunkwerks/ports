@@ -12,10 +12,13 @@ LICENSE_FILE=	${WRKSRC}/LICENSE
 
 RUN_DEPENDS=	bash:shells/bash
 
-USES=		cargo gmake perl5 pkgconfig python:build ssl
-USE_GITHUB=	yes
-GH_ACCOUNT=	tontinton
-USE_PERL5=	build
+USES=			cargo pkgconfig python:build
+USE_GITHUB=		yes
+GH_ACCOUNT=		tontinton
+CARGO_BUILD_ARGS+=	--config='profile.release.panic="unwind"'
+CARGO_INSTALL_ARGS+=	--config='profile.release.panic="unwind"'
+
+MAKE_ENV+=	PYO3_PYTHON=${PYTHON_CMD}
 
 MAKE_ENV+=	PYO3_PYTHON=${PYTHON_CMD}
 # Compile-time switch (option_env!, upstream PR tontinton/maki#1776): `maki
