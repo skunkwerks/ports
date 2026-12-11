@@ -1,0 +1,257 @@
+#!/bin/sh
+
+# PROVIDE: vllm_qwen4
+# REQUIRE: LOGIN NETWORKING
+# KEYWORD: shutdown
+#
+# vLLM serving Qwen4 on the NVIDIA GB10 GPU, in the Linux root %%VLLM_ROOT%%,
+# on one Spark or as one rank of a model split over two (tensor parallel 2).
+# Add these lines to /etc/rc.conf to enable it:
+#
+# vllm_qwen4_enable (bool):	Set to YES to start vLLM at boot.  Default: NO
+# vllm_qwen4_model (path):	The checkpoint directory, mounted read-only at
+#				the same path in the root: vLLM finds the PLE
+#				shard files through /proc/self/maps, which shows
+#				host paths.  Best its own ZFS dataset, see below.
+#				Default: /models/hf/Qwen4-35B-A3B-FP8
+# vllm_qwen4_envfile (path):	VAR=value lines for vLLM.
+#				Default: %%PREFIX%%/etc/vllm-qwen4/vllm-qwen4.env
+# vllm_qwen4_host (addr):	Listen address (rank 0).  Default: 127.0.0.1
+# vllm_qwen4_port (port):	Listen port (rank 0).  Default: 8000
+# vllm_qwen4_gpu_mem (float):	--gpu-memory-utilization.  Default: 0.62
+# vllm_qwen4_log (path):	Log file.  Default: /var/log/vllm_qwen4.log
+#
+# Two Sparks, the same settings on both except the rank:
+# vllm_qwen4_tp (1|2):		Tensor parallel size.  Default: 1
+# vllm_qwen4_node_rank (0|1):	0 serves the API, 1 is headless.  Default: 0
+# vllm_qwen4_master (addr):	Rank 0's address on the link.  No default.
+# vllm_qwen4_master_port (port): Rendezvous port.  Default: 29536
+# vllm_qwen4_link (iface):	The direct link between the Sparks.
+#				Default: mce0
+# vllm_qwen4_host_ip (addr):	This Spark's address on the link.  Default:
+#				the first global address of vllm_qwen4_link
+#
+# The GPU modules are loaded at start in the order they need and are never
+# unloaded.  vLLM runs as root in the chroot: its libzmq calls
+# sched_setscheduler, which the Linuxulator refuses to other users.
+# Only one vLLM can use the GPU: stop vllm_gb10 first.
+#
+# The checkpoint is read through mmap, and ZFS keeps those pages in the
+# page cache once vLLM has stopped.  The GPU counts only free memory, so a
+# restart would find too little: when the checkpoint is a ZFS dataset of
+# its own, the script remounts it before each start, which frees them.
+# vLLM asks for 512 MiB socket buffers, which Linux clamps and FreeBSD
+# refuses above kern.ipc.maxsockbuf: the script raises that to 1 GiB.
+
+. /etc/rc.subr
+
+name=vllm_qwen4
+rcvar=vllm_qwen4_enable
+
+load_rc_config $name
+
+: ${vllm_qwen4_enable:=NO}
+: ${vllm_qwen4_model:=/models/hf/Qwen4-35B-A3B-FP8}
+: ${vllm_qwen4_envfile:=%%PREFIX%%/etc/vllm-qwen4/vllm-qwen4.env}
+: ${vllm_qwen4_host:=127.0.0.1}
+: ${vllm_qwen4_port:=8000}
+: ${vllm_qwen4_gpu_mem:=0.62}
+: ${vllm_qwen4_log:=/var/log/vllm_qwen4.log}
+: ${vllm_qwen4_tp:=1}
+: ${vllm_qwen4_node_rank:=0}
+: ${vllm_qwen4_master:=}
+: ${vllm_qwen4_master_port:=29536}
+: ${vllm_qwen4_link:=mce0}
+: ${vllm_qwen4_host_ip:=}
+
+R=%%VLLM_ROOT%%
+D=%%PREFIX%%/libexec/vllm-qwen4
+NVLINUX=%%NVLINUX%%
+CACHE=%%VLLM_CACHE%%
+KMODDIR=%%KMODDIR%%
+
+pidfile=/var/run/${name}.pid
+procname=/usr/sbin/daemon
+command=/usr/sbin/daemon
+start_precmd=vllm_qwen4_prestart
+stop_cmd=vllm_qwen4_stop
+
+# mount_once TYPE OPTIONS SOURCE TARGET
+mount_once()
+{
+	mount -p | awk -v t="$4" '$2 == t { f = 1 } END { exit !f }' && return 0
+	mount -t "$1" ${2:+-o "$2"} "$3" "$4"
+}
+
+vllm_qwen4_load()
+{
+	local d m smmu=gb10smmu
+
+	# the in-kernel SMMUv3 driver (kernel.GENERIC-IOMMU) replaces gb10smmu
+	if [ -n "$(sysctl -qn dev.smmu.0.%driver)" ]; then
+		smmu=
+		# the GPU's SMMUs stay off at boot (hint.smmu.N.disabled),
+		# FWSEC needs them to answer its ATS requests
+		for d in smmu1 smmu2; do
+			devctl enable ${d} 2> /dev/null
+		done
+	else
+		[ "$(kenv -q gb10smmu.mode)" = 2 ] || kenv gb10smmu.mode=2 > /dev/null
+	fi
+	[ "$(kenv -q hw.nvidiadrm.modeset)" = 1 ] || kenv hw.nvidiadrm.modeset=1 > /dev/null
+	for m in ${smmu} nvidia_gsp_ga10x_fw nvidia nvidia-modeset dmabuf \
+	    drm nvidia-drm nvidia_linux nvidia-uvm; do
+		kldstat -q -n ${m}.ko && continue
+		kldload ${KMODDIR}/${m}.ko || return 1
+		# the first open of the device boots the GPU firmware
+		if [ ${m} = nvidia ]; then
+			/usr/local/bin/nvrm-info --json > /dev/null || return 1
+		fi
+	done
+}
+
+# NCCL advertises the first address of the link interface in its family.
+# FreeBSD lists the link-local one first, which the other Spark cannot
+# reach: re-adding it moves it behind the global address.
+vllm_qwen4_link_prep()
+{
+	local ll
+
+	ll=$(ifconfig ${vllm_qwen4_link} inet6 2> /dev/null |
+	    awk '$1 == "inet6" { print $2; exit }')
+	case ${ll} in
+	fe80:*)
+		ifconfig ${vllm_qwen4_link} inet6 ${ll} delete
+		ifconfig ${vllm_qwen4_link} inet6 ${ll} prefixlen 64 alias
+		sleep 3
+		;;
+	esac
+	if [ -z "${vllm_qwen4_host_ip}" ]; then
+		vllm_qwen4_host_ip=$(ifconfig ${vllm_qwen4_link} inet6 |
+		    awk '$1 == "inet6" && $2 !~ /^fe80:/ { print $2; exit }')
+		[ -n "${vllm_qwen4_host_ip}" ] ||
+		    vllm_qwen4_host_ip=$(ifconfig ${vllm_qwen4_link} inet |
+		    awk '$1 == "inet" { print $2; exit }')
+	fi
+	[ -n "${vllm_qwen4_host_ip}" ] || {
+		warn "no address on ${vllm_qwen4_link}"
+		return 1
+	}
+}
+
+# free the checkpoint's cached pages: remount its dataset, if it has one
+vllm_qwen4_drop_cache()
+{
+	local ds
+
+	ds=$(zfs list -H -o name,mountpoint -t filesystem 2> /dev/null |
+	    awk -v m="${vllm_qwen4_model}" '$2 == m { print $1; exit }')
+	[ -n "${ds}" ] || return 0
+	mount -p | awk -v t="${R}${vllm_qwen4_model}" '$2 == t { f = 1 } END { exit !f }' &&
+	    umount ${R}${vllm_qwen4_model}
+	# vLLM refuses to start when the free memory falls short
+	if ! { zfs unmount ${ds} && zfs mount ${ds}; }; then
+		warn "cannot remount ${ds} to free its cached pages; also" \
+		    "mounted at:" $(mount -p | awk -v m="${vllm_qwen4_model}" \
+		    '$1 == m { print $2 }')
+		return 1
+	fi
+}
+
+vllm_qwen4_prestart()
+{
+	local m
+
+	if [ -n "$(vllm_qwen4_pids /compat/vllm-gb10)" ]; then
+		warn "vllm_gb10 is running: stop it first"
+		return 1
+	fi
+	for m in linux64 linprocfs linsysfs fdescfs nullfs; do
+		kldload -n ${m} || return 1
+	done
+	vllm_qwen4_load || return 1
+	if [ ! -f "${vllm_qwen4_model}/config.json" ]; then
+		warn "no checkpoint in ${vllm_qwen4_model}"
+		return 1
+	fi
+	vllm_qwen4_drop_cache || return 1
+	[ "$(sysctl -n kern.ipc.maxsockbuf)" -ge 1073741824 ] ||
+	    sysctl kern.ipc.maxsockbuf=1073741824 > /dev/null
+	if [ "${vllm_qwen4_tp}" = 2 ]; then
+		[ -n "${vllm_qwen4_master}" ] || {
+			warn "vllm_qwen4_tp=2 needs vllm_qwen4_master"
+			return 1
+		}
+		vllm_qwen4_link_prep || return 1
+	fi
+	# caches that make later starts fast; they live outside the package
+	mkdir -p ${CACHE}/cache/sa ${CACHE}/triton
+	mount_once nullfs "" ${CACHE}/cache ${R}/root/.cache || return 1
+	mount_once nullfs "" ${CACHE}/triton ${R}/root/.triton || return 1
+	# the host's driver libraries, as the container toolkit would provide them
+	mount_once nullfs ro ${NVLINUX}/lib64 ${R}/usr/local/nvidia/lib64 || return 1
+	# A rank that cannot reach rank 0 at its first try (the other Spark
+	# still booting) never connects: torch moves on to IPv4, which an IPv6
+	# master address cannot give, and retries only that until it times
+	# out.  So the other ranks wait under daemon until rank 0 listens.
+	run="/bin/sh ${D}/vllm-qwen4.sh"
+	if [ "${vllm_qwen4_tp}" = 2 ] && [ "${vllm_qwen4_node_rank}" != 0 ]; then
+		run="/bin/sh -c 'nc -z -w 2 \$MASTER \$MPORT > /dev/null 2>&1 ||
+		    echo \"waiting for rank 0 at \$MASTER port \$MPORT\";
+		    until nc -z -w 2 \$MASTER \$MPORT > /dev/null 2>&1; do
+		    sleep 2; done; exec ${run}'"
+	fi
+	command_args="-f -P ${pidfile} -o ${vllm_qwen4_log} -t ${name} \
+	    /usr/bin/env D=${D} R=${R} NVLIB=${NVLINUX}/lib64 \
+	    SHIM=${NVLINUX}/shim.so DOAS= MODELS=${vllm_qwen4_model} \
+	    MODELS_AT=${vllm_qwen4_model} VLLM_MODEL=${vllm_qwen4_model} \
+	    VLLM_ENV_FILE=${vllm_qwen4_envfile} HOST=${vllm_qwen4_host} \
+	    PORT=${vllm_qwen4_port} GPUMEM=${vllm_qwen4_gpu_mem} \
+	    TP=${vllm_qwen4_tp} NODE_RANK=${vllm_qwen4_node_rank} \
+	    MASTER=${vllm_qwen4_master} MPORT=${vllm_qwen4_master_port} \
+	    LINK=${vllm_qwen4_link} VLLM_HOST_IP=${vllm_qwen4_host_ip} \
+	    ${run}"
+}
+
+# vllm serve and its engine processes (they rename themselves VLLM::...),
+# only those chrooted into ROOT (default: ours, R), so that this script never
+# stops the vLLM of another root
+vllm_qwen4_pids()
+{
+	local p root=${1:-${R}}
+
+	{
+		pgrep -f 'vllm serve|from multiprocessing.spawn import spawn_main'
+		pgrep '^VLLM::'
+	} | sort -u | while read p; do
+		[ "$(procstat -f ${p} 2> /dev/null |
+		    awk '$3 == "root" { print $NF }')" = "${root}" ] && echo ${p}
+	done
+}
+
+vllm_qwen4_stop()
+{
+	local pid pids n
+
+	pid=$(check_pidfile ${pidfile} ${procname})
+	pids=$(vllm_qwen4_pids)
+	if [ -z "${pid}" ] && [ -z "${pids}" ]; then
+		echo "${name} not running?"
+		return 1
+	fi
+	echo "Stopping ${name}."
+	kill -TERM ${pid} ${pids} 2> /dev/null
+	n=0
+	while [ ${n} -lt 60 ] && [ -n "$(vllm_qwen4_pids)" ]; do
+		sleep 1
+		n=$((n + 1))
+	done
+	pids=$(vllm_qwen4_pids)
+	if [ -n "${pids}" ]; then
+		warn "still running after 60 s, killing ${pids}"
+		kill -KILL ${pids}
+	fi
+	rm -f ${pidfile}
+}
+
+run_rc_command "$1"

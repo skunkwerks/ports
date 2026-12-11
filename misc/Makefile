@@ -287,6 +287,7 @@
     SUBDIR += linux-rl9-sdl12-extralibs
     SUBDIR += linux-rl9-sdl20-extralibs
     SUBDIR += vllm-gb10
+    SUBDIR += vllm-qwen4
     SUBDIR += llama-cpp
     SUBDIR += locale-en_DK
     SUBDIR += localedata
