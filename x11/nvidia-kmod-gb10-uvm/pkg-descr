@@ -1,0 +1,7 @@
+FreeBSD nvidia-uvm kernel module, the unified memory driver that NVIDIA's
+CUDA library needs beside nvidia.ko.  Written for the GB10 SoC GPU of the
+DGX Spark on arm64, which has no video memory: page tables, channels and
+the GPFIFO all live in system memory.
+
+It is enough for NVIDIA's Linux libcuda, run through the Linuxulator, to
+serve large language models with vLLM.
