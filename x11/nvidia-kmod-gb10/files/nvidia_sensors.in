@@ -1,0 +1,78 @@
+#!/bin/sh
+
+# PROVIDE: nvidia_sensors
+# REQUIRE: kld vllm_gb10
+# KEYWORD: nojail
+#
+# GPU temperature, power, utilisation and clocks as sysctls under
+# dev.nvidia.N.  Add this line to /etc/rc.conf to enable it:
+#
+# nvidia_sensors_enable (bool):	Set to YES to load nvidia_sensors.ko at
+#				boot.  Default: NO
+#
+# The GPU modules it needs are loaded first when nothing has loaded them
+# yet, in the order they need.
+
+. /etc/rc.subr
+
+name=nvidia_sensors
+rcvar=nvidia_sensors_enable
+
+load_rc_config $name
+
+: ${nvidia_sensors_enable:=NO}
+
+KMODDIR=%%KMODDIR%%
+
+start_cmd=nvidia_sensors_start
+stop_cmd=nvidia_sensors_stop
+status_cmd=nvidia_sensors_status
+extra_commands=status
+
+nvidia_sensors_start()
+{
+	local d m smmu=gb10smmu
+
+	if kldstat -q -n nvidia_sensors.ko; then
+		return 0
+	fi
+	# the in-kernel SMMUv3 driver (kernel.GENERIC-IOMMU) replaces gb10smmu
+	if [ -n "$(sysctl -qn dev.smmu.0.%driver)" ]; then
+		smmu=
+		# the GPU's SMMUs stay off at boot (hint.smmu.N.disabled),
+		# FWSEC needs them to answer its ATS requests
+		for d in smmu1 smmu2; do
+			devctl enable ${d} 2> /dev/null
+		done
+	else
+		[ "$(kenv -q gb10smmu.mode)" = 2 ] || kenv gb10smmu.mode=2 > /dev/null
+	fi
+	for m in ${smmu} nvidia_gsp_ga10x_fw nvidia; do
+		kldstat -q -n ${m}.ko && continue
+		kldload ${KMODDIR}/${m}.ko || return 1
+		# the first open of the device boots the GPU firmware
+		if [ ${m} = nvidia ]; then
+			%%PREFIX%%/bin/nvrm-info --json > /dev/null || return 1
+		fi
+	done
+	kldload ${KMODDIR}/nvidia_sensors.ko
+}
+
+nvidia_sensors_stop()
+{
+	if kldstat -q -n nvidia_sensors.ko; then
+		kldunload nvidia_sensors
+	fi
+}
+
+nvidia_sensors_status()
+{
+	if kldstat -q -n nvidia_sensors.ko; then
+		echo "${name} is loaded."
+	else
+		echo "${name} is not loaded."
+		return 1
+	fi
+}
+
+run_rc_command "$1"

@@ -1,0 +1,13 @@
+TIMESTAMP = 1796994450
+SHA256 (NVIDIA-FreeBSD-x86_64-580.178.04.tar.xz) = 5d9f704562f43f05e30b2c99964b3b3ff6397740bbb4ebb61840b48352b1d347
+SIZE (NVIDIA-FreeBSD-x86_64-580.178.04.tar.xz) = 289102996
+SHA256 (nvidia-gb10-freebsd-5f7617b960b2.tar.gz) = 5a9dcbda8902114341845fd55182ffa201375ee1715d883eaeac895dbba8ba58
+SIZE (nvidia-gb10-freebsd-5f7617b960b2.tar.gz) = 1212727
+SHA256 (dgx-src-4f703c411955.tar.gz) = d87badb4f99594f710cf87b07ee054c7021235042dd0bf8688f88fde6b1378e2
+SIZE (dgx-src-4f703c411955.tar.gz) = 134529888
+SHA256 (NVIDIA-Linux-aarch64-580.178.04.run) = ef59ec5d24850e12d6f7550ec1f7cf84db53a84ce9c63eb3ba55ef5ed0c4f049
+SIZE (NVIDIA-Linux-aarch64-580.178.04.run) = 314757575
+SHA256 (NVIDIA-open-gpu-kernel-modules-580.178.04_GH0.tar.gz) = f30d4c20feda9f570a69084573a72423067e1e2d46c50ca58c391664872a9e01
+SIZE (NVIDIA-open-gpu-kernel-modules-580.178.04_GH0.tar.gz) = 23326723
+SHA256 (freebsd-drm-kmod-drm_v6.12.110_1_GH0.tar.gz) = 9c99c05c3269271ca6ea19ccdca53b27517b1d6b679065fc5c3dfc2682ddfaef
+SIZE (freebsd-drm-kmod-drm_v6.12.110_1_GH0.tar.gz) = 44087047

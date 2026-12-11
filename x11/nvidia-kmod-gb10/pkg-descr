@@ -1,0 +1,15 @@
+NVIDIA kernel modules for the GB10 SoC GPU (GB20B, PCI 10de:2e12) found in
+the NVIDIA DGX Spark and the ASUS Ascent GX10, for FreeBSD arm64.
+
+NVIDIA's FreeBSD OS layer (from the x86-64 package) is patched for arm64 and
+linked against the resource manager core built from NVIDIA's
+open-gpu-kernel-modules.  The package installs nvidia.ko, nvidia-modeset.ko,
+nvidia-drm.ko, the GSP firmware module, the Linuxulator bridge modules,
+drm.ko and dmabuf.ko built from drm-kmod, and nvidia_sensors.ko, which
+reports GPU temperature, power, utilisation, clocks and the processes
+holding GPU memory as sysctls.
+
+The GPU firmware boots only when the SMMUs in front of the GPU answer its
+ATS requests.  On a kernel with options IOMMU (GENERIC-IOMMU) the in-kernel
+SMMUv3 driver does this; gb10smmu.ko, also installed, does it on kernels
+without.  The kernel needs the LinuxKPI arm64 write-combining change too.
