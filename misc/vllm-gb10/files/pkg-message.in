@@ -1,0 +1,30 @@
+[
+{ type: install
+  message: <<EOM
+The checkpoint is not packaged (about 95 GiB).  Fetch it into the models
+directory, by default /var/db/models:
+
+  huggingface-cli download nvidia/Qwen3.8-Flash-Next-FP4-Local \
+      --local-dir /var/db/models/hf/Qwen3.8-Flash-Next-FP4-Local
+
+It is mounted read-only at /models in the root.  Keep the n-gram (PLE)
+table shards 15-21 on a ZFS dataset with recordsize=4K: with 128 KiB
+records the rate with 4 streams drops from about 75 to 60 tokens/s.
+
+Then:
+
+  service vllm_gb10 onestart
+
+The first start takes about 20 minutes while the compile caches fill;
+they are kept in %%VLLM_CACHE%%, so later starts take about 5
+minutes.  Watch /var/log/vllm_gb10.log for "Application startup
+complete".  The API listens on 127.0.0.1:8000; see the rc.d script for
+the vllm_gb10_* settings.  vLLM's environment is in
+%%PREFIX%%/etc/vllm-gb10/vllm-qwen38.env.
+
+The GPU modules are loaded by the rc.d script and never unloaded.
+"service vllm_gb10 stop" stops the engine process as well, which holds
+most of the GPU memory.
+EOM
+}
+]
