@@ -94,6 +94,7 @@ sbin/haproxy
 %%PORTDOCS%%%%DOCSDIR%%/regression-testing.txt
 %%PORTDOCS%%%%DOCSDIR%%/seamless_reload.txt
 %%PORTDOCS%%%%DOCSDIR%%/security.txt
+%%PORTEXAMPLES%%%%EXAMPLESDIR%%/acme-lua.cfg
 %%PORTEXAMPLES%%%%EXAMPLESDIR%%/basic-config-edge.cfg
 %%PORTEXAMPLES%%%%EXAMPLESDIR%%/content-sw-sample.cfg
 %%PORTEXAMPLES%%%%EXAMPLESDIR%%/errorfiles/400.http
@@ -108,6 +109,8 @@ sbin/haproxy
 %%PORTEXAMPLES%%%%EXAMPLESDIR%%/haproxy.init
 %%PORTEXAMPLES%%%%EXAMPLESDIR%%/keylog-test.cfg
 %%PORTEXAMPLES%%%%EXAMPLESDIR%%/lua/README
+%%PORTEXAMPLES%%%%EXAMPLESDIR%%/lua/acme-cloudflare.lua
+%%PORTEXAMPLES%%%%EXAMPLESDIR%%/lua/acme-dns01.lua
 %%PORTEXAMPLES%%%%EXAMPLESDIR%%/lua/acme-gandi-livedns.lua
 %%PORTEXAMPLES%%%%EXAMPLESDIR%%/lua/event_handler.lua
 %%PORTEXAMPLES%%%%EXAMPLESDIR%%/lua/mailers.lua
