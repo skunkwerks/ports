@@ -1,5 +1,5 @@
 PORTNAME=	casa
-DISTVERSION=	0.0.54
+DISTVERSION=	0.0.55
 CATEGORIES=	sysutils
 MASTER_SITES=	LOCAL/dch/
 DISTFILES=	casa/${DISTNAME}${EXTRACT_SUFX}
@@ -20,6 +20,9 @@ USE_RC_SUBR=	casa
 CARGO_INSTALL_PATH=	casa
 # The bundled libucl asks for CMake 2.8, which CMake 4 refuses.
 CARGO_ENV=		CMAKE_POLICY_VERSION_MINIMUM=3.5
+# Frame pointers let DTrace's ustack() walk casa's frames. The symbols
+# and line tables stay in, from [profile.release] in Cargo.toml.
+RUSTFLAGS+=		-C force-frame-pointers=yes
 
 # sysutils/casa-c-agent installs the C agent as casa in its place.
 CONFLICTS_INSTALL=	casa-c-agent
