@@ -1,0 +1,11 @@
+The command line client of patchy, the code review server in www/patchy.
+It has the arc commands that the server supports: diff, patch, list,
+land, export, close-revision and call-conduit. It is one binary with
+nothing else to install, and it also sends changes from svn checkouts
+and from plain diff files.
+
+The package also installs FreeBSD's git-arc, set up to run on patchy in
+place of arc, as "git arc" and "git patchy". No PHP is needed. Each
+working copy reviews on the site in its .arcconfig, such as
+reviews.freebsd.org in the FreeBSD trees, and on the default in
+~/.config/patchy/config otherwise.
