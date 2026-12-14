@@ -1,6 +1,6 @@
-TIMESTAMP = 1797039012
-SHA256 (casa/casa-0.0.53.tar.xz) = a24c49615887e059f204e9e9a465d8643d3780d5ef6df6a1a266cd851ce7f94e
-SIZE (casa/casa-0.0.53.tar.xz) = 2621556
+TIMESTAMP = 1797091824
+SHA256 (casa/casa-0.0.54.tar.xz) = 0bbd3f68a7bd67a5f8937e29ff0a69a67962e0973ab8d34ee98b0b781fc0153d
+SIZE (casa/casa-0.0.54.tar.xz) = 2652968
 SHA256 (rust/crates/aho-corasick-1.1.5.crate) = c982642fa9e8606056828ee9a8505737230110bb1099153c79efe865c59d12ba
 SIZE (rust/crates/aho-corasick-1.1.5.crate) = 184315
 SHA256 (rust/crates/android_system_properties-0.1.6.crate) = ae221649c9976a6f6c56ae1facf410f3ddb33cc661c4b7b61020a912d4237fbc
