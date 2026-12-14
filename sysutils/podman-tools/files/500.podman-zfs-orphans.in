@@ -1,0 +1,50 @@
+#!/bin/sh -
+#
+# Remove orphaned podman zfs layer datasets.
+#
+# The podman zfs graph driver creates one dataset per layer under the
+# storage dataset and only reclaims it when podman still knows the layer
+# id, so aborted builds and db/zfs drift leave clones behind.  This runs
+# the reconciler in libexec, which reads the containers-storage database
+# and destroys unreferenced layer datasets.  See
+# %%PREFIX%%/libexec/podman/zfs-orphans for the exact rules.
+#
+
+# If there is a global system configuration file, suck it in.
+#
+if [ -r /etc/defaults/periodic.conf ]; then
+	. /etc/defaults/periodic.conf
+	source_periodic_confs
+fi
+
+if ! command -v zfs >/dev/null 2>&1; then
+	exit 0
+fi
+
+case "$daily_podman_zfs_orphans_enable" in
+[Yy][Ee][Ss])
+	echo ""
+	echo "Reconciling podman zfs layer datasets:"
+
+	rc=0
+	set -- \
+		-d "${daily_podman_zfs_orphans_datasets:-zroot/containers}" \
+		-s "${daily_podman_zfs_orphans_storage:-/var/db/containers/storage}" \
+		-a "${daily_podman_zfs_orphans_min_age:-86400}"
+
+	case "${daily_podman_zfs_orphans_dry_run:-NO}" in
+	[Yy][Ee][Ss])	set -- "$@" -n ;;
+	esac
+	case "${daily_podman_zfs_orphans_verbose:-NO}" in
+	[Yy][Ee][Ss])	set -- "$@" -v ;;
+	esac
+
+	%%PREFIX%%/libexec/podman/zfs-orphans "$@" || rc=$?
+	;;
+
+*)
+	rc=0
+	;;
+esac
+
+exit $rc
