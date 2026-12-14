@@ -20,6 +20,11 @@
 # vllm_qwen4_port (port):	Listen port (rank 0).  Default: 8000
 # vllm_qwen4_gpu_mem (float):	--gpu-memory-utilization.  Default: 0.62
 # vllm_qwen4_log (path):	Log file.  Default: /var/log/vllm_qwen4.log
+# vllm_qwen4_sse_keepalive (secs): Send an SSE keep-alive comment when a
+#				stream has been idle this long (rank 0), so
+#				clients with a no-data timeout do not hang up
+#				while the tool parser holds back a long tool
+#				call.  0 turns it off.  Default: 15
 #
 # Two Sparks, the same settings on both except the rank:
 # vllm_qwen4_tp (1|2):		Tensor parallel size.  Default: 1
@@ -60,6 +65,7 @@ load_rc_config $name
 : ${vllm_qwen4_port:=8000}
 : ${vllm_qwen4_gpu_mem:=0.62}
 : ${vllm_qwen4_log:=/var/log/vllm_qwen4.log}
+: ${vllm_qwen4_sse_keepalive:=15}
 : ${vllm_qwen4_tp:=1}
 : ${vllm_qwen4_node_rank:=0}
 : ${vllm_qwen4_master:=}
@@ -215,6 +221,9 @@ vllm_qwen4_prestart()
 	# goes away (stopped, or its Spark rebooted), and daemon then starts
 	# it again.  Rank 1 first waits until rank 0 listens.
 	run="/bin/sh ${D}/vllm-qwen4.sh" restart=
+	if [ "${vllm_qwen4_node_rank}" = 0 ]; then
+		run="${run} --sse-keep-alive-interval ${vllm_qwen4_sse_keepalive}"
+	fi
 	if [ "${vllm_qwen4_tp}" = 2 ]; then
 		run="/bin/sh ${D}/rank-wait.sh ${run}"
 		restart="-R 10"
