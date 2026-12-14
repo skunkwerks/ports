@@ -9,3 +9,6 @@ the rest of Phorge are left out.
 
 It runs as one service on PostgreSQL. A post-receive hook closes
 revisions when their commits land.
+
+The command line client is devel/patchy-cli, which is installed with
+this package. It has patchy, and git arc with no need for arc or PHP.
