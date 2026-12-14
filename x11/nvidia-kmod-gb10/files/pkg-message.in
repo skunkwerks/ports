@@ -18,6 +18,7 @@ Then, in this order:
 
   kenv hw.nvidiadrm.modeset=1
   kldload %%KMODDIR%%/nvidia_gsp_ga10x_fw.ko
+  kldload %%KMODDIR%%/nvidia_ucodes_ga10x_fw.ko
   kldload %%KMODDIR%%/nvidia.ko
   nvrm-info --json                  # first open: boots the GPU firmware
   kldload %%KMODDIR%%/nvidia-modeset.ko

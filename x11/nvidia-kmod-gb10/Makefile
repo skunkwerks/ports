@@ -1,5 +1,6 @@
 PORTNAME=	nvidia-kmod-gb10
-DISTVERSION=	595.112.13
+DISTVERSION=	620.85.02
+PORTREVISION=	1
 CATEGORIES=	x11
 MASTER_SITES=	NVIDIA/XFree86/FreeBSD-x86_64/${DISTVERSION}:nvidia \
 		LOCAL/dch/dgx:gb10
@@ -37,7 +38,7 @@ GH_TUPLE=	NVIDIA:open-gpu-kernel-modules:${DISTVERSION}:ogkm \
 USE_LDCONFIG=	yes
 USE_RC_SUBR=	nvidia_sensors
 
-GB10_COMMIT=		3ae0b517093cbc36bdcdb013c5a22094c4a8e504
+GB10_COMMIT=		33794051e110e61fbeb38b7a42247bc823e0e943
 GB10_NAME=		nvidia-gb10-freebsd-${GB10_COMMIT:C/^(.{12}).*/\1/}
 GB10_DISTFILE=		${GB10_NAME}.tar.gz
 # sys/ and include/ of https://github.com/skunkwerks/freebsd, main: the
@@ -50,7 +51,7 @@ DRM_KMOD_TAG=		drm_v6.12.110_1
 NVIDIA_TARBALL=		NVIDIA-FreeBSD-x86_64-${DISTVERSION}.tar.xz
 NVIDIA_RUN=		NVIDIA-Linux-aarch64-${DISTVERSION}.run
 # line where the .run's zstd tar payload starts (SOURCES in the driver repo)
-NVIDIA_RUN_SKIP=	1189
+NVIDIA_RUN_SKIP=	1186
 
 W=		${WRKSRC}/work
 T=		${W}/build/tree
@@ -64,6 +65,7 @@ GB10_ARGS=	ACCEPT_ALL_LICENSES=1 YES=1 SYSDIR=${DGXSRC}/sys \
 		BSDSRCTOP=${DGXSRC} OSRELDATE=${OSVERSION}
 
 KMODS=		${T}/firmware/gsp_ga10x/nvidia_gsp_ga10x_fw.ko \
+		${T}/firmware/ucodes_ga10x/nvidia_ucodes_ga10x_fw.ko \
 		${T}/nvidia/nvidia.ko ${T}/nvidia-modeset/nvidia-modeset.ko \
 		${T}/nvidia-drm/nvidia-drm.ko ${T}/nvidia-linux/nvidia_linux.ko \
 		${T}/nvidia-modeset-linux/nvidia_modeset_linux.ko \
