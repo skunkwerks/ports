@@ -1,6 +1,6 @@
 PORTNAME=	nvidia-kmod-gb10-uvm
 DISTVERSION=	0.0.1.20261125
-PORTREVISION=	2
+PORTREVISION=	3
 CATEGORIES=	x11
 MASTER_SITES=	LOCAL/dch/dgx
 DISTFILES=	${UVM_DISTFILE} \
@@ -18,7 +18,7 @@ IGNORE_FreeBSD_15=	requires FreeBSD 16.0-CURRENT
 ONLY_FOR_ARCHS=	aarch64
 ONLY_FOR_ARCHS_REASON=	written for the NVIDIA GB10 SoC
 
-RUN_DEPENDS=	nvidia-kmod-gb10>=580.178.04:x11/nvidia-kmod-gb10
+RUN_DEPENDS=	nvidia-kmod-gb10>=595.112.13:x11/nvidia-kmod-gb10
 
 USES=		kmod uidfix
 
@@ -34,6 +34,7 @@ PLIST_FILES=	${KMODDIR}/nvidia-uvm.ko \
 
 # branch gb10-no-pma: no video memory, GPFIFO in system memory, the SKED
 # reflected PTE
+# files/patch-*: branch gb10-595, the interface layouts of driver 595.112.13
 UVM_COMMIT=		4310d5b4b0c8020c71eac4dfbac531a025bcde2f
 UVM_NAME=		uvm-bsd-${UVM_COMMIT:C/^(.{12}).*/\1/}
 UVM_DISTFILE=		${UVM_NAME}.tar.gz
