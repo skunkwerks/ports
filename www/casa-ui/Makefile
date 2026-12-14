@@ -1,5 +1,5 @@
 PORTNAME=	casa-ui
-DISTVERSION=	0.0.54.0
+DISTVERSION=	0.0.55.0
 CATEGORIES=	www sysutils
 MASTER_SITES=	LOCAL/dch/casa/:src \
 		https://builds.hex.pm/installs/1.20.0/:hex \
@@ -57,7 +57,7 @@ PLIST_FILES=	"@sample ${ETCDIR}/ui.ucl.sample" \
 # <tag>-<commits>-g<hash>, as <tag>.<commits>. The repository is
 # private, so no site serves the source. _tarball makes an archive of
 # ui/ at that commit with git archive, into this host's distfiles cache.
-_GIT_HASH=	2595f13
+_GIT_HASH=	5179bd8
 _GIT_REF=	${DISTVERSION:R}-${DISTVERSION:E}-g${_GIT_HASH}
 
 # Where the font ports install, and the characters of a latin subset.
