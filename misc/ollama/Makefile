@@ -19,8 +19,8 @@ WWW=		https://ollama.com \
 LICENSE=	MIT
 LICENSE_FILE=	${WRKSRC}/LICENSE
 
-ONLY_FOR_ARCHS=		amd64
-ONLY_FOR_ARCHS_REASON=	heavily relies on SIMD, no HW to test on arm and other architectures, also errors out: Unsupported ARM target OS: FreeBSD # patches are welcome
+ONLY_FOR_ARCHS=	aarch64 amd64
+ONLY_FOR_ARCHS_REASON=	heavily relies on SIMD, no HW to test on other architectures # patches are welcome
 
 BROKEN_i386=	fails to compile: x/mlxrunner/mlx/memory.go:40:11: 1 << (4 * 10) (untyped int constant 1099511627776) overflows int
 
@@ -119,6 +119,15 @@ CPU_PLIST_FILES+=	lib/ollama/libggml-cpu-alderlake.so \
 			lib/ollama/libggml-cpu-sse42.so \
 			lib/ollama/libggml-cpu-x64.so \
 			lib/ollama/libggml-cpu-zen4.so
+.elif ${ARCH} == "aarch64"
+CPU_PLIST_FILES+=	lib/ollama/libggml-cpu-armv8.0_1.so \
+			lib/ollama/libggml-cpu-armv8.2_1.so \
+			lib/ollama/libggml-cpu-armv8.2_2.so \
+			lib/ollama/libggml-cpu-armv8.2_3.so \
+			lib/ollama/libggml-cpu-armv8.6_1.so \
+			lib/ollama/libggml-cpu-armv8.6_2.so \
+			lib/ollama/libggml-cpu-armv9.2_1.so \
+			lib/ollama/libggml-cpu-armv9.2_2.so
 .endif
 
 .if ${PORT_OPTIONS:MVULKAN}
@@ -160,12 +169,15 @@ post-patch:
 	# patch llama.cpp for F_DUPFD_CLOEXEC, see https://github.com/ggml-org/ggml/issues/1683
 	@${REINPLACE_CMD} -e 's/CMAKE_SYSTEM_NAME MATCHES "OpenBSD"/CMAKE_SYSTEM_NAME MATCHES "OpenBSD|FreeBSD"/' \
 		${WRKDIR}/llama.cpp-${LLAMA_CPP_VERSION}/ggml/src/CMakeLists.txt
+# patch llama.cpp to build and select the ARM CPU backend variants on FreeBSD
+	@${PATCH} -d ${WRKDIR}/llama.cpp-${LLAMA_CPP_VERSION} --forward --quiet -E -p0 \
+		< ${FILESDIR}/extra-patch-llama.cpp-arm64
 
 pre-build-CPU-on:
 	@${MKDIR} ${WRKSRC}/build && \
 		cd ${WRKSRC}/build && \
 		${CMAKE_BIN} ${_CMAKE_FLAGS} .. && \
-		${MAKE_CMD} ollama-llama-server-local
+		${MAKE_CMD} ${_MAKE_JOBS} ollama-llama-server-local
 
 pre-build-VULKAN-on:
 .if !${PORT_OPTIONS:MCPU} && !${PORT_OPTIONS:MMLX}
@@ -174,7 +186,7 @@ pre-build-VULKAN-on:
 		${CMAKE_BIN} ${_CMAKE_FLAGS} ..
 .endif
 	@cd ${WRKSRC}/build && \
-		${MAKE_CMD} ollama-llama-server-vulkan
+		${MAKE_CMD} ${_MAKE_JOBS} ollama-llama-server-vulkan
 
 post-patch-MLX-on:
 	# FreeBSD compatibility fix: netinet/in.h (defines IPPROTO_TCP) is not
@@ -213,7 +225,7 @@ pre-build-MLX-on:
 		-S ${WRKSRC}/cmake/mlx \
 		-B ${WRKSRC}/build-mlx
 	@cd ${WRKSRC}/build-mlx && \
-		${MAKE_CMD} mlx mlxc
+		${MAKE_CMD} ${_MAKE_JOBS} mlx mlxc
 
 post-install: # pending https://github.com/ollama/ollama/issues/6407
 	${INSTALL_SCRIPT} ${FILESDIR}/ollama-limit-gpu-layers ${STAGEDIR}${PREFIX}/bin
