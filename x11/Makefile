@@ -343,6 +343,7 @@
     SUBDIR += nvidia-kmod-580
     SUBDIR += nvidia-kmod-devel
     SUBDIR += nvidia-kmod-gb10
+    SUBDIR += nvidia-kmod-gb10-uvm
     SUBDIR += nvidia-settings
     SUBDIR += nvidia-xconfig
     SUBDIR += nwg-bar
