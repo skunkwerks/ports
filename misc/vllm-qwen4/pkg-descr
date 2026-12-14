@@ -1,0 +1,14 @@
+vLLM, the large language model server, set up for Qwen/Qwen4-35B-A3B-FP8 on
+the NVIDIA GB10 GPU of the DGX Spark on FreeBSD arm64, on one Spark or split
+over two with tensor parallel 2.
+
+NVIDIA ships CUDA for Linux only, so vLLM runs from a Linux root: the
+vllm/vllm-openai container image (Ubuntu 24.04, Python 3.14, PyTorch with
+CUDA 13.2), unpacked into /compat/vllm-qwen4 and run as a Linuxulator
+chroot.  NVIDIA's Linux libcuda of the same version as the FreeBSD kernel
+modules, a CUDA shim and an io_uring stand-in are preloaded.
+
+An rc.d script loads the GPU modules, mounts what the root needs and
+serves the model with the settings of the community dual-Spark recipe.
+The checkpoint is not part of the package.  linux-vllm-gb10 serves
+Qwen3.8 from its own root; only one of the two can have the GPU.
