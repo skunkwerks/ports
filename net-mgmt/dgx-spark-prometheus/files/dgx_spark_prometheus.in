@@ -1,0 +1,38 @@
+#!/bin/sh
+
+# PROVIDE: dgx_spark_prometheus
+# REQUIRE: LOGIN
+# KEYWORD: shutdown
+#
+# dgx_spark_prometheus_enable (bool):	Set to YES to enable. Default: NO
+# dgx_spark_prometheus_user (string):	User to run as. Default: nobody
+# dgx_spark_prometheus_listen (string):	Address to listen on. Default: :9835
+# dgx_spark_prometheus_args (string):	Extra arguments. Default: ""
+
+. /etc/rc.subr
+
+name=dgx_spark_prometheus
+rcvar=dgx_spark_prometheus_enable
+
+load_rc_config $name
+
+: ${dgx_spark_prometheus_enable:="NO"}
+: ${dgx_spark_prometheus_user:="nobody"}
+: ${dgx_spark_prometheus_listen:=":9835"}
+: ${dgx_spark_prometheus_args:=""}
+
+pidfile=/var/run/${name}.pid
+procname=%%PREFIX%%/bin/dgx-spark-prometheus
+command=/usr/sbin/daemon
+command_args="-f -c -p ${pidfile} -S -T ${name} \
+    ${procname} -listen ${dgx_spark_prometheus_listen} ${dgx_spark_prometheus_args}"
+
+start_precmd=${name}_prestart
+
+# rc.subr runs daemon as the user, who then writes the pidfile
+dgx_spark_prometheus_prestart()
+{
+	install -o ${dgx_spark_prometheus_user} /dev/null ${pidfile}
+}
+
+run_rc_command "$1"
