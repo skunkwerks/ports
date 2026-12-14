@@ -1,6 +1,6 @@
 PORTNAME=	nvidia-kmod-gb10-uvm
 DISTVERSION=	0.0.1.20261125
-PORTREVISION=	3
+PORTREVISION=	5
 CATEGORIES=	x11
 MASTER_SITES=	LOCAL/dch/dgx
 DISTFILES=	${UVM_DISTFILE} \
@@ -18,7 +18,7 @@ IGNORE_FreeBSD_15=	requires FreeBSD 16.0-CURRENT
 ONLY_FOR_ARCHS=	aarch64
 ONLY_FOR_ARCHS_REASON=	written for the NVIDIA GB10 SoC
 
-RUN_DEPENDS=	nvidia-kmod-gb10>=595.112.13:x11/nvidia-kmod-gb10
+RUN_DEPENDS=	nvidia-kmod-gb10>=620.85.02:x11/nvidia-kmod-gb10
 
 USES=		kmod uidfix
 
@@ -34,13 +34,13 @@ PLIST_FILES=	${KMODDIR}/nvidia-uvm.ko \
 
 # branch gb10-no-pma: no video memory, GPFIFO in system memory, the SKED
 # reflected PTE
-# files/patch-*: branch gb10-595, the interface layouts of driver 595.112.13
+# files/patch-*: branch gb10-620, the interface layouts of driver 620.85.02
 UVM_COMMIT=		4310d5b4b0c8020c71eac4dfbac531a025bcde2f
 UVM_NAME=		uvm-bsd-${UVM_COMMIT:C/^(.{12}).*/\1/}
 UVM_DISTFILE=		${UVM_NAME}.tar.gz
-# sys/ and include/ of https://github.com/skunkwerks/freebsd, main, the
+# sys/ and include/ of https://github.com/skunkwerks/freebsd, feature/dgx-spark-620, the
 # same distfile as x11/nvidia-kmod-gb10
-DGXSRC_COMMIT=		4f703c41195559852794f5d7a0e35a129fdcd66f
+DGXSRC_COMMIT=		ade098bc5bd7f6bde457958c1e6c36d0c4c06f4e
 DGXSRC_NAME=		dgx-src-${DGXSRC_COMMIT:C/^(.{12}).*/\1/}
 DGXSRC_DISTFILE=	${DGXSRC_NAME}.tar.gz
 DGXSRC=			${WRKDIR}/${DGXSRC_NAME}
