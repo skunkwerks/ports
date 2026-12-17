@@ -4136,6 +4136,7 @@
     SUBDIR += parol-ls
     SUBDIR += pasm
     SUBDIR += patch
+    SUBDIR += patchy-cli
     SUBDIR += patsh
     SUBDIR += pcc-libs
     SUBDIR += pcg-cpp
