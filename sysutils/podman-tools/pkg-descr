@@ -1,0 +1,6 @@
+Helper scripts for running Podman on FreeBSD.
+
+Currently this provides a daily periodic(8) job that reconciles the ZFS
+graph driver's layer datasets, removing clones that aborted builds or
+storage database drift left behind and that no image or container
+references any more.

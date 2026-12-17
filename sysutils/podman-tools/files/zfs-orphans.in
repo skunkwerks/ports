@@ -1,0 +1,260 @@
+#!/bin/sh -
+#
+# Reconcile the podman zfs graph driver against zfs and remove orphaned
+# layer datasets.
+#
+# The zfs driver stores every layer as <storage-dataset>/<layer-id>, a
+# clone with mountpoint=legacy, and destroys one only when podman still
+# holds the layer id.  Aborted builds, the "dataset already exists" retry
+# path and storage metadata that fell out of sync with zfs all leave clones
+# behind that container/image/volume prune cannot see.  This script reads
+# the containers-storage database, works out which layer ids live images and
+# containers still reference, and destroys every other direct child dataset
+# of the storage dataset.
+#
+# What counts as referenced:
+#   * image layers: rootfs.diff_ids from each image config blob under
+#     <storage>/zfs-images/<id>/ (the blob named =... and not "manifest")
+#   * container layers: "layer" and "image" ids in
+#     <storage>/zfs-containers/containers.json
+# plus, as a safety net, any dataset that is currently mounted.
+#
+# Safety rules:
+#   * Only direct children of the storage dataset whose name is a 64
+#     character layer id are considered.  Other datasets and comments are
+#     left alone.
+#   * A referenced or mounted dataset is never removed.
+#   * A dataset younger than the minimum age is skipped, so an in-flight
+#     pull or build is not disturbed.
+#   * Nothing is destroyed in dry-run mode.
+#
+# Layer ids on zfs are the uncompressed layer diff IDs, which the driver
+# records in the image config.  The registry manifest's compressed layer
+# digests are different and are not used here.
+#
+# Usage: zfs-orphans [-n] [-v] [-d dataset[,dataset...]] [-s storage-root] [-a seconds]
+#
+
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin:%%LOCALBASE%%/bin
+umask 022
+
+DRY_RUN=no
+VERBOSE=no
+DATASETS="zroot/containers"
+STORAGE="/var/db/containers/storage"
+MIN_AGE=86400
+
+usage()
+{
+	echo "usage: ${0##*/} [-n] [-v] [-d dataset[,dataset...]] [-s storage-root] [-a seconds]" >&2
+	exit 64
+}
+
+while getopts "nvd:s:a:" opt; do
+	case "${opt}" in
+	n)	DRY_RUN=yes ;;
+	v)	VERBOSE=yes ;;
+	d)	DATASETS="${OPTARG}" ;;
+	s)	STORAGE="${OPTARG}" ;;
+	a)	MIN_AGE="${OPTARG}" ;;
+	*)	usage ;;
+	esac
+done
+shift $((OPTIND - 1))
+[ $# -eq 0 ] || usage
+
+log()
+{
+	[ "${VERBOSE}" = yes ] && echo "  $*"
+	return 0
+}
+
+die()
+{
+	echo "${0##*/}: $*" >&2
+	exit 1
+}
+
+# Emit one 64 character layer id per line.
+ids_64()
+{
+	grep -oE '[0-9a-f]{64}' || true
+}
+
+# Image layers: the uncompressed diff IDs from each image's config blob.
+image_layers()
+{
+	_imgs="${STORAGE}/zfs-images"
+	[ -d "${_imgs}" ] || return 0
+	for _id in $(ls -1 "${_imgs}"); do
+		[ -d "${_imgs}/${_id}" ] || continue
+		for _f in "${_imgs}/${_id}"/* "${_imgs}/${_id}"/.[!.]*; do
+			[ -f "${_f}" ] || continue
+			[ "${_f##*/}" = manifest ] && continue
+			grep -o '"diff_ids":\[[^]]*\]' "${_f}" 2>/dev/null
+		done
+	done | ids_64
+}
+
+# Container layers, including the writable top layer, from containers.json.
+container_layers()
+{
+	_ctrs="${STORAGE}/zfs-containers/containers.json"
+	[ -r "${_ctrs}" ] || return 0
+	grep -o '"layer":"[0-9a-f]\{64\}"' "${_ctrs}" 2>/dev/null | ids_64
+	grep -o '"image":"[0-9a-f]\{64\}"' "${_ctrs}" 2>/dev/null | ids_64
+}
+
+now=$(date +%s)
+
+echo "  storage   : ${STORAGE}"
+echo "  datasets  : ${DATASETS}"
+echo "  min age   : ${MIN_AGE}s"
+[ "${DRY_RUN}" = yes ] && echo "  mode      : dry run"
+
+rc=0
+
+for DATASET in $(echo "${DATASETS}" | tr ',' ' '); do
+	if ! zfs list -H -o name "${DATASET}" >/dev/null 2>&1; then
+		echo "  ${DATASET}: no such dataset, skipping"
+		continue
+	fi
+
+	REF_FILE=$(mktemp "${TMPDIR:-/tmp}/podman-zfs-refs.XXXXXX") || exit 1
+	{ image_layers; container_layers; } | sort -u > "${REF_FILE}"
+	nref=$(wc -l < "${REF_FILE}" | tr -d ' ')
+	log "${DATASET}: ${nref} referenced layer ids"
+
+	# Refuse to run blind.  If the storage directory cannot be read the
+	# reference set comes out empty and every unmounted layer would look
+	# orphaned.  A populated store always has image and container
+	# records; bail out rather than trust an empty scan.
+	if [ "${nref}" -eq 0 ]; then
+		rm -f "${REF_FILE}"
+		if [ ! -r "${STORAGE}" ]; then
+			die "${STORAGE} is not readable (run as root, it is mode 0700)"
+		fi
+		die "${STORAGE}: no layer references found, refusing to remove anything"
+	fi
+
+	examined=0
+	destroyed=0
+	kept=0
+	skipped=0
+	CANDIDATES=""
+
+	# name, mounted, creation-epoch of each direct child
+	for line in $(zfs list -H -o name -d 1 -r "${DATASET}" | sort); do
+		name="${line}"
+		child="${name##*/}"
+		[ "${name}" = "${DATASET}" ] && continue
+		# only 64 character hex layer ids
+		case "${child}" in
+		*[!0-9a-f]*)	continue ;;
+		esac
+		[ ${#child} -eq 64 ] || continue
+
+		examined=$((examined + 1))
+
+		# referenced by a live image or container?
+		if grep -qxF "${child}" "${REF_FILE}"; then
+			kept=$((kept + 1))
+			log "${child}: live"
+			continue
+		fi
+
+		# mounted -> in use, never touch
+		mounted=$(zfs get -H -o value mounted "${name}" 2>/dev/null)
+		if [ "${mounted}" = yes ]; then
+			kept=$((kept + 1))
+			log "${child}: mounted, live"
+			continue
+		fi
+
+		# too young -> an in-flight operation may still own it
+		created=$(zfs get -H -o value -p creation "${name}" 2>/dev/null)
+		case "${created}" in
+		'' | *[!0-9]*)	created=0 ;;
+		esac
+		if [ $((now - created)) -lt "${MIN_AGE}" ]; then
+			skipped=$((skipped + 1))
+			log "${child}: younger than ${MIN_AGE}s, leaving it"
+			continue
+		fi
+
+		if [ "${DRY_RUN}" = yes ]; then
+			echo "  would destroy ${name}"
+			destroyed=$((destroyed + 1))
+			continue
+		fi
+
+		CANDIDATES="${CANDIDATES} ${name}"
+	done
+
+	# A dataset cannot be destroyed while other datasets still clone from
+	# its snapshots ("filesystem has dependent clones").  zfs destroy -r
+	# only descends into children, not clones, and -R would also destroy
+	# the origin snapshot, which may be shared with a live dataset.  So
+	# remove the candidates leaves-first: a candidate is destroyable once
+	# every dataset cloning from it has already been destroyed.
+	if [ "${DRY_RUN}" != yes ] && [ -n "${CANDIDATES}" ]; then
+		# origin map: <child>\t<origin dataset @ snapshot | -> for the
+		# whole tree, fetched once.
+		ORIGIN_MAP=$(mktemp "${TMPDIR:-/tmp}/podman-zfs-origin.XXXXXX") || exit 1
+		zfs get -H -o name,value origin -r "${DATASET}" \
+			| grep -v '^[^	]*@' > "${ORIGIN_MAP}" 2>/dev/null || true
+		DESTROYED_FILE=$(mktemp "${TMPDIR:-/tmp}/podman-zfs-gone.XXXXXX") || exit 1
+		: > "${DESTROYED_FILE}"
+
+		# count clones of a dataset that have not been destroyed yet
+		dependents()
+		{
+			awk -v me="$1" '
+				FILENAME == ARGV[1] { gone[$1] = 1; next }
+				{
+					split($2, o, "@")
+					if (o[1] == me && !($1 in gone)) n++
+				}
+				END { print n + 0 }' "${DESTROYED_FILE}" "${ORIGIN_MAP}"
+		}
+
+		remaining="${CANDIDATES}"
+		while [ -n "$(echo ${remaining})" ]; do
+			progress=no
+			still=""
+			for name in ${remaining}; do
+				if [ "$(dependents "${name}")" -gt 0 ]; then
+					still="${still} ${name}"
+					continue
+				fi
+				if zfs destroy -r "${name}"; then
+					echo "  destroyed ${name}"
+					echo "${name}" >> "${DESTROYED_FILE}"
+					destroyed=$((destroyed + 1))
+					progress=yes
+				else
+					still="${still} ${name}"
+				fi
+			done
+			remaining="${still}"
+			# no candidate could be removed this round: the rest are
+			# blocked by clones that are not ours to remove (live, or
+			# younger than min_age).  stop.
+			[ "${progress}" = yes ] || break
+		done
+		rm -f "${ORIGIN_MAP}" "${DESTROYED_FILE}"
+		pinned=0
+		for name in ${remaining}; do
+			pinned=$((pinned + 1))
+			log "${name##*/}: pinned"
+		done
+		if [ "${pinned}" -gt 0 ]; then
+			echo "  ${DATASET}: ${pinned} datasets pinned under live layers, left in place"
+		fi
+	fi
+
+	rm -f "${REF_FILE}"
+	echo "  ${DATASET}: ${examined} layers, ${destroyed} destroyed, ${kept} live, ${skipped} too new"
+done
+
+exit ${rc}
