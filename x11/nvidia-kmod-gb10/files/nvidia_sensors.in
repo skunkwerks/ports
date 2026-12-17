@@ -47,7 +47,7 @@ nvidia_sensors_start()
 	else
 		[ "$(kenv -q gb10smmu.mode)" = 2 ] || kenv gb10smmu.mode=2 > /dev/null
 	fi
-	for m in ${smmu} nvidia_gsp_ga10x_fw nvidia; do
+	for m in ${smmu} nvidia_gsp_ga10x_fw nvidia_ucodes_ga10x_fw nvidia; do
 		kldstat -q -n ${m}.ko && continue
 		kldload ${KMODDIR}/${m}.ko || return 1
 		# the first open of the device boots the GPU firmware
