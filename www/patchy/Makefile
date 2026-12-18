@@ -1,5 +1,5 @@
 PORTNAME=	patchy
-DISTVERSION=	0.1.0
+DISTVERSION=	0.1.4
 CATEGORIES=	www devel
 DISTNAME=	${PORTNAME}-${DISTVERSION}-port
 
@@ -79,7 +79,7 @@ post-install:
 #   make _upload	copy it to the cache of the other build host
 _PATCHY_GIT?=	https://git.skunkwerks.at/patchy.git
 _PATCHY_TREE=	${WRKDIR}/patchy
-_UPLOAD?=	a05:/var/cache/distfiles/
+_UPLOAD?=	${USER}@a05:/var/cache/distfiles/
 
 _tarball:
 	${RM} -r ${_PATCHY_TREE}
