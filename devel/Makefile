@@ -594,6 +594,7 @@
     SUBDIR += cython-lint
     SUBDIR += d-scanner
     SUBDIR += d-spy
+    SUBDIR += dario
     SUBDIR += darts
     SUBDIR += dash.el
     SUBDIR += dasm
