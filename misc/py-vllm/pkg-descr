@@ -9,5 +9,5 @@ models (LLMs) using state-of-the-art serving technologies including:
 - Various decoding algorithms including parallel sampling and beam search
 - OpenAI-compatible API server
 
-On FreeBSD, vLLM runs in CPU/empty device mode (VLLM_TARGET_DEVICE=empty),
-providing pure Python inference without GPU acceleration.
+On FreeBSD, vLLM is built for the CPU (VLLM_TARGET_DEVICE=cpu), with the
+vllm._C CPU extension and oneDNN; there is no GPU acceleration.
