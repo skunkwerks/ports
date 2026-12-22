@@ -1,0 +1,4 @@
+Mercury engine is the headless gateway for the Mercury agent runtime.
+
+It serves local chat, provider, tool, and profile APIs without a graphical
+interface. This port includes the CLIProxyAPI provider plugin.

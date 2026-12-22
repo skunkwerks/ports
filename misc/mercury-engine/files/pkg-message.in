@@ -1,0 +1,19 @@
+[
+{ type: install
+  message: <<EOM
+Start the headless gateway with:
+
+  %%PREFIX%%/bin/mercury-cliproxyapi-gateway gateway run --port 8765
+
+The gateway listens on loopback by default. It creates a private gateway.token
+file in the selected data directory. Keep that file private.
+
+Use --data-dir PATH to select a profile. Use MERCURY_DATA_DIR to change the
+default profile directory.
+
+Set MERCURY_BASE_URL, MERCURY_MODEL, and MERCURY_API_KEY for a direct provider.
+Run %%PREFIX%%/bin/mercury-cliproxyapi-gateway gateway admin --help for more
+commands.
+EOM
+}
+]

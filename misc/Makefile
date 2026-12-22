@@ -315,6 +315,7 @@
     SUBDIR += mcp-probe
     SUBDIR += mdp
     SUBDIR += memo
+    SUBDIR += mercury-engine
     SUBDIR += meshoptimizer
     SUBDIR += metalink-checker
     SUBDIR += metalink-tools
