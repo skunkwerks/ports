@@ -135,6 +135,7 @@
     SUBDIR += findutils
     SUBDIR += flag
     SUBDIR += flag-icons
+    SUBDIR += flare-roced
     SUBDIR += flashlight
     SUBDIR += fortune-mod-bible
     SUBDIR += fortune-mod-bofh
