@@ -104,6 +104,7 @@
     SUBDIR += deco
     SUBDIR += dejagnu
     SUBDIR += delay
+    SUBDIR += dgx-spark-suite
     SUBDIR += diction
     SUBDIR += digitemp
     SUBDIR += dijo
