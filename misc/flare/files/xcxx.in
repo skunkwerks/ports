@@ -1,0 +1,5 @@
+#!/bin/sh
+# C++ for aarch64 Linux against the Ubuntu sysroot; base clang has no
+# freestanding headers of its own, so gcc's come last
+exec /usr/bin/clang++ --target=aarch64-linux-gnu --sysroot=%%SYSROOT%% \
+    -fuse-ld=lld -idirafter %%SYSROOT%%/usr/lib/gcc/aarch64-linux-gnu/13/include "$@"
