@@ -61,6 +61,7 @@
     SUBDIR += darkstat
     SUBDIR += devmon
     SUBDIR += devmon-templates
+    SUBDIR += dgx-spark-prometheus
     SUBDIR += dhcdrop
     SUBDIR += dhcp_probe
     SUBDIR += disco
