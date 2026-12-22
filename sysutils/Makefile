@@ -1062,6 +1062,7 @@
     SUBDIR += podman
     SUBDIR += podman-compose
     SUBDIR += podman-suite
+    SUBDIR += podman-tools
     SUBDIR += polkit
     SUBDIR += polkit-gnome
     SUBDIR += polkit-qt-1
