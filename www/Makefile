@@ -1481,6 +1481,7 @@
     SUBDIR += p5-webservice-validator-html-w3c
     SUBDIR += pacparser
     SUBDIR += paseo-web
+    SUBDIR += patchy-ui
     SUBDIR += payara
     SUBDIR += pear-HTML_AJAX
     SUBDIR += pear-HTML_TagCloud
