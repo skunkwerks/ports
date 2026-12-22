@@ -1082,6 +1082,7 @@
     SUBDIR += icu
     SUBDIR += icu-le-hb
     SUBDIR += icu-lx
+    SUBDIR += icy
     SUBDIR += idutils
     SUBDIR += ignition-cmake
     SUBDIR += ignition-common
