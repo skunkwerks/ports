@@ -1,0 +1,7 @@
+TIMESTAMP = 1797383040
+SHA256 (patchy-cli_4aeab132f6d8f38f5434315db22dbeb3072e5d2c/patchy-cli-0.1.4.tar.gz) = ab9bd33edae263ff14cccc430db32c71ed8d4903bc09e5f71109d0205ac64658
+SIZE (patchy-cli_4aeab132f6d8f38f5434315db22dbeb3072e5d2c/patchy-cli-0.1.4.tar.gz) = 73212
+SHA256 (patchy-cli_4aeab132f6d8f38f5434315db22dbeb3072e5d2c/git-arc.1) = 94e936ea672f36fe6b09ea999e4e9801e6fb4632984dbda53b12c77bbcf9da5c
+SIZE (patchy-cli_4aeab132f6d8f38f5434315db22dbeb3072e5d2c/git-arc.1) = 11304
+SHA256 (patchy-cli_4aeab132f6d8f38f5434315db22dbeb3072e5d2c/git-arc.sh) = 8e96b29a2387046063c81eeeda63300e921ef1bc0f2b487855ad8a080d4bb267
+SIZE (patchy-cli_4aeab132f6d8f38f5434315db22dbeb3072e5d2c/git-arc.sh) = 28637
