@@ -1,0 +1,18 @@
+[
+{ type: install
+  message: <<EOM
+Mercury is installed. Start it with:
+
+  %%PREFIX%%/bin/mercury
+
+On the welcome screen, choose Make it yours. Open Settings > Providers and
+connect an account, an API key, or a custom endpoint. Save the provider before
+you send a chat.
+
+Choose New session, select a model, and send a prompt.
+
+Your profile and provider settings are stored in your Mercury data directory.
+Use --data-dir or MERCURY_DATA_DIR to select a different directory.
+EOM
+}
+]

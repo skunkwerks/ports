@@ -183,6 +183,7 @@
     SUBDIR += mbox-importer
     SUBDIR += mencal
     SUBDIR += menumaker
+    SUBDIR += mercury-ui
     SUBDIR += merkuro
     SUBDIR += meteo
     SUBDIR += moregroupware
