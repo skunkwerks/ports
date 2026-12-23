@@ -1681,6 +1681,7 @@
     SUBDIR += vm-bhyve-zcomp
     SUBDIR += vm-tui
     SUBDIR += vmdktool
+    SUBDIR += vmlogstrm
     SUBDIR += vmstated
     SUBDIR += vmtouch
     SUBDIR += vobcopy
