@@ -277,6 +277,7 @@
     SUBDIR += habari
     SUBDIR += hedgedoc
     SUBDIR += heimdall-dashboard
+    SUBDIR += hermes-webapp
     SUBDIR += hiawatha
     SUBDIR += hiawatha-monitor
     SUBDIR += homepage

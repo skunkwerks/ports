@@ -1,0 +1,7 @@
+Browser workspace for Hermes, the AI agent from Nous Research.  It is
+the renderer of the Hermes desktop app, built for a browser, and the
+gateway of hermes-agent serves it once `webapp.enabled` is set in
+config.yaml.  The Hermes mobile app speaks to the same listener.
+
+This port installs a prebuilt Webapp bundle into the hermes-agent
+installation; the agent itself comes from misc/hermes-agent.
