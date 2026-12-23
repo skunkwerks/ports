@@ -1,0 +1,7 @@
+The upstream llama.cpp release built for Ubuntu with CUDA, in a small
+Linux root for the NVIDIA GB10 GPU of the DGX Spark: llama-server,
+llama-cli, llama-bench and the other tools, with the CUDA runtime and
+cuBLAS from the same release and the glibc and C++ runtime of Ubuntu
+24.04.  The programs run through the Linuxulator on NVIDIA's Linux
+libcuda and the CUDA shim from x11/nvidia-kmod-gb10.  Run them with
+llama-cuda PROG [ARGS...].

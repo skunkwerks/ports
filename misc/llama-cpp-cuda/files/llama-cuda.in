@@ -1,0 +1,40 @@
+#!/bin/sh
+#
+# llama-cuda PROG [ARGS...]: run a program of the llama.cpp CUDA build in
+# %%LLAMA_ROOT%%, such as llama-server, llama-cli or llama-bench, on the
+# NVIDIA GB10 GPU through the Linuxulator.
+
+R=%%LLAMA_ROOT%%
+NV=%%LOCALBASE%%/lib/nvidia-gb10/linux
+
+usage()
+{
+	echo "usage: llama-cuda PROG [ARGS...]" >&2
+	echo "programs:" $(cd ${R}/opt/llama && find . -maxdepth 1 \
+	    -type f -perm -u+x ! -name '*.so*' | sed 's,^\./,,' | sort) >&2
+	exit 2
+}
+
+case "${1:-}" in
+"" | -h | --help | */*)
+	usage
+	;;
+esac
+prog=$1
+shift
+[ -f ${R}/opt/llama/${prog} ] && [ -x ${R}/opt/llama/${prog} ] || usage
+kldstat -q -n nvidia-uvm.ko ||
+    echo "llama-cuda: nvidia-uvm is not loaded, there is no CUDA device" >&2
+E=$(sysctl -qn compat.linux.emul_path)
+[ -r ${E:-/compat/linux}/proc/self/exe ] ||
+    echo "llama-cuda: no linprocfs at ${E:-/compat/linux}/proc," \
+    "ggml finds no backends" >&2
+
+# set here, not with env(1): FreeBSD's rtld would preload the Linux shim
+# into env itself
+LD_LIBRARY_PATH=${R}/usr/lib/aarch64-linux-gnu:${NV}/lib64
+LD_PRELOAD=${NV}/shim.so
+SHIM_MMAP_MIN_ADDR=${R}/etc/mmap_min_addr
+SSL_CERT_FILE=${SSL_CERT_FILE:-/etc/ssl/cert.pem}
+export LD_LIBRARY_PATH LD_PRELOAD SHIM_MMAP_MIN_ADDR SSL_CERT_FILE
+exec ${R}/opt/llama/${prog} "$@"
