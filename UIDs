@@ -751,7 +751,7 @@ clickhouse:*:800:800::0:0:ClickHouse Daemon:/var/db/clickhouse:/usr/sbin/nologin
 yarilo:*:801:801::0:0:yarilo mail server:/nonexistent:/usr/sbin/nologin
 languagetool:*:802:802::0:0:LanguageTool HTTP server:/nonexistent:/usr/sbin/nologin
 nginxpm:*:803:803::0:0:Nginx Proxy Manager:/nonexistent:/usr/sbin/nologin
-# free: 804
+ipmaze:*:804:804::0:0:IPMaze IP address management:/nonexistent:/usr/sbin/nologin
 # free: 805
 act_runner:*:806:806::0:0:Act Runner User:/var/db/act_runner:/usr/sbin/nologin
 bosun:*:807:807::0:0:Bosun Daemon:/nonexistent:/usr/sbin/nologin

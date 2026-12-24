@@ -1,0 +1,77 @@
+{
+  "name": "ipmaze-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/check-i18n-tags.mjs && node scripts/check-offline-fill.mjs && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json && vite build && node scripts/check-accent-css.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+    "generate-pwa-assets": "pwa-assets-generator && node scripts/round-pwa-icons.mjs",
+    "predev": "node scripts/copy-excalidraw-fonts.mjs",
+    "prebuild": "node scripts/copy-excalidraw-fonts.mjs"
+  },
+  "dependencies": {
+    "@excalidraw/excalidraw": "^0.18.1",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@heroui/react": "^3.2.9",
+    "@hookform/resolvers": "^7.0.21",
+    "@maplibre/maplibre-gl-leaflet": "^0.1.4",
+    "@tanstack/react-query": "^5.108.7",
+    "clsx": "^2.1.1",
+    "date-fns": "^4.4.0",
+    "hash-wasm": "4.13.0",
+    "i18next": "^27.2.13",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^1.93.0",
+    "maplibre-gl": "^6.22.0",
+    "qrcode.react": "^4.1.0",
+    "react": "^19.3.1",
+    "react-colorful": "^5.9.0",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.93.0",
+    "react-i18next": "^18.0.3",
+    "react-router-dom": "^7.18.7",
+    "recharts": "^3.11.3",
+    "tailwind-merge": "^3.7.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/leaflet": "^1.9.23",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vite-pwa/assets-generator": "^1.0.4",
+    "@vitejs/plugin-react": "^6.3.1",
+    "sharp": "^0.35.6",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vite-plugin-pwa": "^2.0.0"
+  },
+  "overrides": {
+    "@vite-pwa/assets-generator": {
+      "sharp": "^0.35.0"
+    },
+    "lodash-es": "^4.18.1",
+    "@excalidraw/excalidraw": {
+      "nanoid": "^3.3.19",
+      "sass": "^1.105.2"
+    },
+    "@excalidraw/mermaid-to-excalidraw": {
+      "nanoid": "^5.1.16"
+    },
+    "mermaid": {
+      "katex": "^0.18.2"
+    },
+    "workbox-build": {
+      "glob": "^14.0.3"
+    },
+    "filelist": {
+      "minimatch": "^11.0.1"
+    }
+  }
+}

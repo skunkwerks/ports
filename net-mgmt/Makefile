@@ -126,6 +126,7 @@
     SUBDIR += ipcalc
     SUBDIR += ipfixcol2
     SUBDIR += ipgen
+    SUBDIR += ipmaze
     SUBDIR += iprange
     SUBDIR += ipv6calc
     SUBDIR += ipv6gen

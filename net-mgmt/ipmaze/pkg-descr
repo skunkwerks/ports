@@ -1,0 +1,8 @@
+IPMaze is a self-hosted IP address management app for homelabs and
+small networks. It records sites, networks, hosts, interfaces, Wi-Fi,
+switches and their ports, clusters, VPN overlays and DHCP and static
+addresses, and draws them on maps and diagrams.
+
+It is a FastAPI service that also serves its React web app, keeps its
+data in SQLite or PostgreSQL, and signs users in locally, with
+optional TOTP, or through OpenID Connect.
