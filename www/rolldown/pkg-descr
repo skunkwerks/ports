@@ -1,0 +1,8 @@
+Rolldown is a JavaScript and TypeScript bundler written in Rust, with a
+Rollup compatible API. Vite 8 and later bundle with it.
+
+This port builds rolldown's native Node.js module from source and
+installs it as the npm package @rolldown/binding-freebsd-<arch>, for
+architectures where npm has no prebuilt module. A port that builds a vite
+project can copy it into its node_modules, or point the
+NAPI_RS_NATIVE_LIBRARY_PATH environment variable at the .node file.
