@@ -1,0 +1,4 @@
+OTLP-first observability helpers for generative AI applications,
+installed as mistralai.observability.otel. It keeps private
+OpenTelemetry providers for traces, metrics and logs, so it never
+installs global providers or changes Python logging setup.
