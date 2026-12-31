@@ -1,0 +1,16 @@
+[
+{ type: install
+  message: <<EOM
+Enable and start the exporter (it listens on :9835 by default):
+
+  sysrc dgx_spark_prometheus_enable=YES
+  service dgx_spark_prometheus start
+
+The GPU metrics need nvidia_sensors.ko, loaded by the vllm_gb10 or
+nvidia_sensors rc scripts of x11/nvidia-kmod-gb10. Without it the
+exporter reports everything but the GPU.
+
+A Grafana dashboard is in %%DATADIR%%/grafana-dashboard.json.
+EOM
+}
+]

@@ -1,0 +1,8 @@
+dgx-spark-prometheus exports the hardware metrics of an NVIDIA DGX Spark
+for Prometheus to scrape: GPU utilisation, temperature, clock and power,
+CPU usage, temperature and frequency, memory, disk operations, root file
+system use, and traffic on the ConnectX-7 and LAN interfaces.
+
+On FreeBSD the GPU metrics come from the dev.nvidia.0 sysctls of
+nvidia_sensors.ko (x11/nvidia-kmod-gb10), the rest from kernel sysctls
+and the routing socket. A Grafana dashboard is included.
