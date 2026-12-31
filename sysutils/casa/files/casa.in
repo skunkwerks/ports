@@ -1,0 +1,76 @@
+#!/bin/sh
+
+# PROVIDE: casa
+# REQUIRE: NETWORKING syslogd
+# KEYWORD: shutdown
+
+# Add these lines to /etc/rc.conf.local or /etc/rc.conf to enable casa:
+#
+# casa_enable (bool):	Set to NO by default.
+#			Set it to YES to enable casa.
+# casa_config (path):	The config file.
+#			Default: %%ETCDIR%%/casa.ucl
+# casa_args (str):	Extra arguments for casa daemon, such as
+#			--role control. Default: empty.
+# casa_stop_timeout (int):	Seconds that stop waits for the daemon to
+#			exit before it kills it. Default: 30.
+#
+# casa runs as root. The first start runs casa init, which makes the
+# state directory /var/db/casa with mode 0700 and the node's identity.
+# casa stays in the foreground, so daemon(8) puts it in the background.
+# casa writes its own pid file and logs to syslog itself through the
+# log {} block of casa.ucl.
+#
+# stop sends the daemon in the pid file a SIGTERM and returns only when
+# it is gone, so the next start finds the state directory's lock free.
+# casa exits within 10 seconds of a SIGTERM. A daemon still there after
+# casa_stop_timeout seconds is killed. The pid file is rc.subr's own
+# check, which takes only a process in this jail, so the script works
+# the same on a host, in a jail and in a container.
+
+. /etc/rc.subr
+
+name=casa
+rcvar=casa_enable
+
+load_rc_config $name
+
+: ${casa_enable:=NO}
+: ${casa_config:=%%ETCDIR%%/casa.ucl}
+: ${casa_args:=}
+: ${casa_stop_timeout:=30}
+
+pidfile=/var/run/casa.pid
+procname=%%PREFIX%%/bin/casa
+command=/usr/sbin/daemon
+command_args="-f ${procname} daemon --config ${casa_config} \
+	${casa_args}"
+start_precmd=casa_precmd
+stop_cmd=casa_stop
+
+casa_precmd()
+{
+	${procname} init --config "${casa_config}"
+	${procname} daemon --check --config "${casa_config}" ${casa_args}
+}
+
+# SIGTERM the daemon, wait for it, and kill it when it is still there
+# after casa_stop_timeout seconds. rc.subr sets rc_pid from the pid file.
+casa_stop()
+{
+	if [ -z "${rc_pid}" ]; then
+		_run_rc_notrunning
+		return 1
+	fi
+	echo "Stopping ${name}."
+	kill -TERM ${rc_pid} 2>/dev/null
+	if ! pwait -t "${casa_stop_timeout}" ${rc_pid} 2>/dev/null; then
+		echo "casa pid ${rc_pid} did not exit in" \
+		    "${casa_stop_timeout} s, killing it" >&2
+		kill -KILL ${rc_pid} 2>/dev/null
+		pwait -t 10 ${rc_pid} 2>/dev/null
+	fi
+	rm -f "${pidfile}"
+}
+
+run_rc_command "$1"
