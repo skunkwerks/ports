@@ -1,0 +1,50 @@
+#!/bin/sh
+
+# PROVIDE: casa
+# REQUIRE: NETWORKING syslogd
+# KEYWORD: shutdown
+
+# Add these lines to /etc/rc.conf.local or /etc/rc.conf to enable the C
+# agent of casa:
+#
+# casa_enable (bool):	Set to NO by default.
+#			Set it to YES to enable it.
+# casa_config (path):	The config file, the same casa.ucl casa reads.
+#			Default: %%ETCDIR%%/casa.ucl
+# casa_args (str):	Extra arguments for casa daemon.
+#			Default: empty.
+#
+# casa runs as root. Before the first start, enrol the node with
+# casa cluster join --token <token> <addr>, which makes the state
+# directory and the node's identity. casa stays in the foreground, so
+# daemon(8) puts it in the background. It writes its own pid file and
+# logs to syslog itself.
+
+. /etc/rc.subr
+
+name=casa
+rcvar=casa_enable
+
+load_rc_config $name
+
+: ${casa_enable:=NO}
+: ${casa_config:=%%ETCDIR%%/casa.ucl}
+: ${casa_args:=}
+
+pidfile=/var/run/casa.pid
+procname=%%PREFIX%%/bin/casa
+command=/usr/sbin/daemon
+command_args="-f ${procname} daemon --config ${casa_config} \
+	--pidfile ${pidfile} ${casa_args}"
+start_precmd=casa_precmd
+
+# daemon(8) hides the exit of a daemon that cannot start, so check here
+# what it needs: a config that parses, the node's identity, a pinned
+# control node and a pid file no live daemon holds.
+casa_precmd()
+{
+	${procname} daemon --check --config "${casa_config}" \
+	    --pidfile "${pidfile}" || err 1 "${procname} cannot start"
+}
+
+run_rc_command "$1"

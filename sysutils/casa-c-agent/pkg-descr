@@ -1,0 +1,15 @@
+casa-c is the C agent of casa, a configuration management system. It
+runs on a managed host in place of the Rust agent, sysutils/casa, and
+installs as casa, so a host swaps one agent for the other. Both read
+the same casa.ucl.
+
+It collects the same facts as the Rust agent, with the custom facts of
+the host's facts directories, works out the host's classes and runs the
+Lua 5.4 bundles of a policy that read them. It enrols with a casa
+control cluster over mTLS, with the control node's key pinned, fetches
+the active policy and runs it on a splayed schedule, then sends a
+report. It converges the same promise kinds as the Rust agent: file,
+dir, link, exec, pkg, service, sysrc, user, group, sysctl, zfs, mount,
+cron and kld. It runs a policy's plugins, their facts, classes and
+promise types. It is one static binary with no runtime dependencies.
+It leaves out the control node and operator commands.

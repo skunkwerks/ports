@@ -1,0 +1,28 @@
+[
+{ type: install
+  message: <<EOM
+This is casa-c, the C agent of casa, installed as %%PREFIX%%/bin/casa.
+It reads %%ETCDIR%%/casa.ucl, the config of sysutils/casa, and keeps
+its state in /var/db/casa, as sysutils/casa does. A host that ran
+sysutils/casa keeps its identity there.
+
+casa-c logs to syslog, facility daemon, tag casa, as sysutils/casa
+does. The shipped syslog.d and newsyslog entries, sysutils/casa's own,
+put every line in /var/log/casa.log and rotate it daily. syslogd reads the new
+syslog.d entry only after a reload. Start the agent first:
+
+  service syslogd reload
+  service casa enable
+  service casa start
+  tail -f /var/log/casa.log
+
+Then enrol the host with a control node. The join asks the running
+agent, as sysutils/casa's does. On a host that ran sysutils/casa, this
+pins the control nodes and keeps the identity:
+
+  casa cluster join --fingerprint <fp> --token <token> <addr>
+
+See casa(1).
+EOM
+}
+]
