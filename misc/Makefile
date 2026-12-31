@@ -830,6 +830,7 @@
     SUBDIR += swissfileknife
     SUBDIR += sword
     SUBDIR += table.el
+    SUBDIR += talaria
     SUBDIR += talkfilters
     SUBDIR += tdfiglet
     SUBDIR += tdrop

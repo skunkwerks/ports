@@ -1,0 +1,53 @@
+diff --git a/src/discover.rs b/src/discover.rs
+index ef8615a..aefaaa8 100644
+--- a/src/discover.rs
++++ b/src/discover.rs
+@@ -371,6 +371,11 @@ impl DiscoveredPython {
+             extra_env.insert("PYTHONPATH".into(), root.display().to_string());
+             extra_env.insert("HERMES_PYTHON_SRC_ROOT".into(), root.display().to_string());
+         }
++        for (k, v) in packager_env(option_env!("TALARIA_GATEWAY_ENV").unwrap_or("")) {
++            if std::env::var_os(&k).is_none() {
++                extra_env.entry(k).or_insert(v);
++            }
++        }
+         crate::gateway::SpawnOptions {
+             python: self.python.clone(),
+             args: vec!["-u".into(), "-m".into(), "tui_gateway.entry".into()],
+@@ -380,11 +385,36 @@ impl DiscoveredPython {
+     }
+ }
+ 
++/// Gateway env defaults baked in at build time with `TALARIA_GATEWAY_ENV`, a
++/// whitespace-separated list of `KEY=VALUE`. For packages whose `hermes`
++/// launcher sets paths (e.g. `HERMES_BUNDLED_SKILLS`) that a bare
++/// `python -m tui_gateway.entry` would not see. The user's env still wins.
++fn packager_env(spec: &str) -> Vec<(String, String)> {
++    spec.split_whitespace()
++        .filter_map(|kv| kv.split_once('='))
++        .filter(|(k, _)| !k.is_empty())
++        .map(|(k, v)| (k.to_string(), v.to_string()))
++        .collect()
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use std::sync::Mutex;
+ 
++    #[test]
++    fn packager_env_parses_pairs() {
++        let env = packager_env(" A=/x/y\n B=k=v =bad junk C= ");
++        assert_eq!(
++            env,
++            vec![
++                ("A".to_string(), "/x/y".to_string()),
++                ("B".to_string(), "k=v".to_string()),
++                ("C".to_string(), String::new()),
++            ]
++        );
++    }
++
+     static ENV_LOCK: Mutex<()> = Mutex::new(());
+ 
+     #[test]

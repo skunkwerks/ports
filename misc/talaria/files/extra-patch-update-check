@@ -1,0 +1,46 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 2a1f7c3..29c4f3a 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -18,6 +18,11 @@ path = "src/main.rs"
+ name = "dump_gateway"
+ path = "examples/dump_gateway.rs"
+ 
++[features]
++default = ["update-check"]
++# Ask GitHub Releases for a newer talaria. Packagers can build without it.
++update-check = []
++
+ [dependencies]
+ anyhow = "1"
+ chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+diff --git a/src/update.rs b/src/update.rs
+index b3484bb..378998a 100644
+--- a/src/update.rs
++++ b/src/update.rs
+@@ -1,7 +1,8 @@
+ //! Optional GitHub Releases check so the TUI can say a newer talaria exists.
+ //!
+ //! Never auto-upgrades. Failures are silent. Cache 24h under `~/.talaria`.
+-//! Skip with `TALARIA_NO_UPDATE_CHECK=1`.
++//! Skip with `TALARIA_NO_UPDATE_CHECK=1`, or build without the
++//! `update-check` feature.
+ 
+ use std::process::Command;
+ use std::time::{SystemTime, UNIX_EPOCH};
+@@ -21,10 +22,11 @@ struct Cache {
+ }
+ 
+ pub fn disabled() -> bool {
+-    matches!(
+-        std::env::var("TALARIA_NO_UPDATE_CHECK").as_deref(),
+-        Ok("1") | Ok("true") | Ok("TRUE") | Ok("yes")
+-    )
++    !cfg!(feature = "update-check")
++        || matches!(
++            std::env::var("TALARIA_NO_UPDATE_CHECK").as_deref(),
++            Ok("1") | Ok("true") | Ok("TRUE") | Ok("yes")
++        )
+ }
+ 
+ /// Latest version newer than this binary, if GitHub (or cache) says so.

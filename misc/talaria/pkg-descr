@@ -1,0 +1,9 @@
+Talaria is an unofficial terminal UI for Hermes, the AI agent from Nous
+Research, written in Rust with ratatui. It speaks the same stdio JSON-RPC
+protocol as `hermes --tui` and renders chat, tool calls, approvals and
+slash commands in a single native binary.
+
+Hermes itself still runs the agent: models, tools, memory, skills and
+~/.hermes all come from misc/hermes-agent. Talaria only writes ~/.talaria.
+
+This package is built without the GitHub release check.
