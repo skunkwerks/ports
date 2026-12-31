@@ -1,0 +1,29 @@
+[
+{ type: install
+  message: <<EOM
+IPMaze listens on 127.0.0.1:8000, as the ipmaze user, and keeps its
+SQLite database in /var/db/ipmaze. Put a reverse proxy with TLS in
+front of it to reach it from elsewhere.
+
+To set it up:
+
+ 1. Copy %%ETCDIR%%/ipmaze.env.sample to %%ETCDIR%%/ipmaze.env
+    and set SECRET_KEY, 32 characters or more:
+
+      openssl rand -hex 32
+
+    The file is read by sh(1), so quote any value with spaces. Keep it
+    readable by root only. Behind a TLS proxy also set
+    COOKIE_SECURE=true and FORWARDED_ALLOW_IPS to the proxy's address.
+    Every setting is in docs/configuration.md upstream.
+
+ 2. Enable the service and start it:
+
+      service ipmaze enable
+      service ipmaze start
+
+ 3. Open the web app and register the first account. Then set
+    REGISTRATION_ENABLED=false unless others should sign up too.
+EOM
+}
+]

@@ -1,0 +1,85 @@
+#!/bin/sh
+#
+# PROVIDE: ipmaze
+# REQUIRE: DAEMON NETWORKING
+# KEYWORD: shutdown
+#
+# Add the following lines to /etc/rc.conf.local or /etc/rc.conf to enable
+# ipmaze:
+#
+# ipmaze_enable (bool):	Set to "NO" by default. Set it to "YES" to
+#			enable.
+# ipmaze_user (user):	Set to "ipmaze" by default. The user to run as.
+# ipmaze_group (group):	Set to "ipmaze" by default.
+# ipmaze_host (str):	Set to "127.0.0.1" by default. The address to
+#			listen on.
+# ipmaze_port (int):	Set to "8000" by default.
+# ipmaze_dbdir (path):	Set to "/var/db/ipmaze" by default. Where the
+#			SQLite database lives.
+# ipmaze_env_file (path): Set to "%%ETCDIR%%/ipmaze.env" by default.
+#			The settings, as KEY=value lines, SECRET_KEY
+#			among them. See ipmaze.env.sample.
+# ipmaze_syslog_facility (str): Set to "daemon" by default.
+
+. /etc/rc.subr
+
+name=ipmaze
+rcvar=ipmaze_enable
+desc="IP address management web app"
+
+load_rc_config $name
+
+: ${ipmaze_enable:="NO"}
+: ${ipmaze_user:="ipmaze"}
+: ${ipmaze_group:="ipmaze"}
+: ${ipmaze_host:="127.0.0.1"}
+: ${ipmaze_port:="8000"}
+: ${ipmaze_dbdir:="/var/db/ipmaze"}
+: ${ipmaze_env_file:="%%ETCDIR%%/ipmaze.env"}
+: ${ipmaze_syslog_facility:="daemon"}
+
+# daemon(8) drops to the user itself, with -u: hide it from rc.subr,
+# which would run daemon(8) through su.
+ipmaze_runas="${ipmaze_user}"
+unset ipmaze_user
+
+# What the image sets in its Dockerfile. rc.subr sources ipmaze_env_file
+# after these, so a value set there wins.
+export APP_VERSION="%%DISTVERSION%%" \
+	DATABASE_FILE="${ipmaze_dbdir}/database.db" \
+	STATIC_DIR="%%DATADIR%%/static" \
+	FORWARDED_ALLOW_IPS="127.0.0.1" \
+	CORS_ALLOWED_ORIGINS="" \
+	PYTHONDONTWRITEBYTECODE=1 \
+	PYTHONUNBUFFERED=1
+
+pidfile="/var/run/${name}.pid"
+daemon_pidfile="/var/run/${name}-daemon.pid"
+procname="%%PYTHON_CMD%%"
+
+# uvicorn and not fastapi run, and one worker for SQLite, as in the image
+command="/usr/sbin/daemon"
+command_args="-S -R 5 -r -T ${name} -l ${ipmaze_syslog_facility} \
+	-p ${pidfile} -P ${daemon_pidfile} -u ${ipmaze_runas} \
+	${procname} -m uvicorn main:app --app-dir %%DATADIR%%/backend \
+	--host ${ipmaze_host} --port ${ipmaze_port} --workers 1 \
+	--proxy-headers"
+
+start_precmd="ipmaze_precmd"
+
+ipmaze_precmd()
+{
+	if [ -z "${SECRET_KEY}" ]; then
+		err 1 "SECRET_KEY is not set. Copy ${ipmaze_env_file}.sample to ${ipmaze_env_file} and set it."
+	fi
+	install -d -o ${ipmaze_runas} -g ${ipmaze_group} -m 750 \
+		"${ipmaze_dbdir}"
+	for f in ${pidfile} ${daemon_pidfile}; do
+		if [ ! -e "${f}" ]; then
+			install -o ${ipmaze_runas} -g ${ipmaze_group} \
+				/dev/null "${f}"
+		fi
+	done
+}
+
+run_rc_command "$1"
