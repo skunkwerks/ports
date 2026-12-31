@@ -607,6 +607,7 @@
     SUBDIR += py-mffpy
     SUBDIR += py-misaki
     SUBDIR += py-mistral-common
+    SUBDIR += py-mistralai
     SUBDIR += py-mixpanel
     SUBDIR += py-ml-collections
     SUBDIR += py-mlflow-skinny

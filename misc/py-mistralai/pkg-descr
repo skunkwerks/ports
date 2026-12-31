@@ -1,0 +1,5 @@
+The official Python client for the Mistral AI API, generated with
+Speakeasy. It covers chat and FIM completions, embeddings, agents,
+conversations, files, fine-tuning and OCR, with sync and async clients,
+streaming responses and retries. Azure and Google Cloud endpoints are
+included as mistralai.azure and mistralai.gcp.
