@@ -1,0 +1,15 @@
+TIMESTAMP = 1798025607
+SHA256 (llama-b13368-bin-ubuntu-cuda-13.5-arm64.tar.gz) = 0fbf1afb636afa30ec80a8b9c2befd03c2a1e73d4fa9ebd3778fa2d69ff2242e
+SIZE (llama-b13368-bin-ubuntu-cuda-13.5-arm64.tar.gz) = 222838975
+SHA256 (cudart-llama-b13368-bin-ubuntu-cuda-13.5-arm64.tar.gz) = 256a0f9dd41147b7d6cee13a6f949b3d6a3500123a3b187695cec4566cb3257d
+SIZE (cudart-llama-b13368-bin-ubuntu-cuda-13.5-arm64.tar.gz) = 559874467
+SHA256 (libc6_2.39-0ubuntu8.13_arm64.deb) = c8440b6380f1a4a541cab5f7b9beac779f8d60a783aa2f93e54e217da6d6f1b8
+SIZE (libc6_2.39-0ubuntu8.13_arm64.deb) = 2779942
+SHA256 (libgcc-s1_14.2.0-4ubuntu2%7E24.04.2_arm64.deb) = 4523d90c86019f5c8c2306694e9406af7e52c77b4ec49712e6a289206bbfd26f
+SIZE (libgcc-s1_14.2.0-4ubuntu2%7E24.04.2_arm64.deb) = 61874
+SHA256 (libgomp1_14.2.0-4ubuntu2%7E24.04.2_arm64.deb) = ded4e23c71dee7cd1a582e7ccfb27ee97dcbbb90c7f7670a9bd3e6f090ea26e8
+SIZE (libgomp1_14.2.0-4ubuntu2%7E24.04.2_arm64.deb) = 145146
+SHA256 (libstdc++6_14.2.0-4ubuntu2%7E24.04.2_arm64.deb) = 6ddb542639adfbdc851585c20e6bf26c3df8ef5d05f250859fff0d2892348d20
+SIZE (libstdc++6_14.2.0-4ubuntu2%7E24.04.2_arm64.deb) = 751100
+SHA256 (libssl3t64_3.0.13-0ubuntu3.18_arm64.deb) = c32cf1b23fd72bce119ddd73f742cbc988fab9cb72d183b6838f53e022eb0e61
+SIZE (libssl3t64_3.0.13-0ubuntu3.18_arm64.deb) = 1838100

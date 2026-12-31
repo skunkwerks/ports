@@ -290,6 +290,7 @@
     SUBDIR += vllm-qwen4
     SUBDIR += vllm-rs
     SUBDIR += llama-cpp
+    SUBDIR += llama-cpp-cuda
     SUBDIR += locale-en_DK
     SUBDIR += localedata
     SUBDIR += logsurfer

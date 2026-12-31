@@ -1,0 +1,14 @@
+[
+{ type: install
+  message: <<EOM
+Run the llama.cpp programs with llama-cuda, for example:
+
+  llama-cuda llama-server -m /models/gguf/model.gguf -ngl 99
+
+They need the GB10 GPU stack loaded (nvidia.ko and nvidia-uvm.ko, as
+the flare or vllm rc scripts load them) and linprocfs mounted at
+/compat/linux/proc (linux_enable="YES").  The CUDA shim keeps the
+sockets it maps in ~/.cache/shim-abstract.
+EOM
+}
+]

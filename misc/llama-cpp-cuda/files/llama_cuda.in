@@ -1,0 +1,154 @@
+#!/bin/sh
+
+# PROVIDE: llama_cuda
+# REQUIRE: LOGIN NETWORKING
+# KEYWORD: shutdown
+#
+# llama-server from the llama.cpp CUDA build on the NVIDIA GB10 GPU, one
+# server per profile, for example a code completion (FIM) model and an
+# embedding model next to a bigger model in Flare or vLLM.  Add these
+# lines to /etc/rc.conf to enable it:
+#
+# llama_cuda_enable (bool):	Set to YES to start llama-server.
+#				Default: NO
+# llama_cuda_profiles (str):	Profiles to start, each its own server.
+#				Default: "" (one server, no profile)
+# llama_cuda_model (path):	The GGUF model.  Required.
+# llama_cuda_host (str):	Address to listen on.  Default: 127.0.0.1
+# llama_cuda_port (int):	Port to listen on.  Default: 8012
+# llama_cuda_args (str):	More llama-server options.  Default: ""
+#				(not _flags: rc.subr gives those to daemon)
+# llama_cuda_runas (str):	User to run as.  Default: nobody
+#				(not _user: rc.subr would run daemon itself
+#				as that user)
+# llama_cuda_dbdir (path):	HOME of the server, where the CUDA shim
+#				keeps its sockets.  Default:
+#				/var/db/llama_cuda
+#
+# Each setting can be given per profile as llama_cuda_<profile>_<name>,
+# for example:
+#
+#	llama_cuda_enable="YES"
+#	llama_cuda_profiles="fim embed"
+#	llama_cuda_fim_model="/models/gguf/qwen2.5-coder-1.5b-q8_0.gguf"
+#	llama_cuda_fim_port="8012"
+#	llama_cuda_fim_args="-ub 1024 -b 1024 -c 0 --cache-reuse 256"
+#	llama_cuda_embed_model="/models/gguf/Qwen3-Embedding-0.6B-Q8_0.gguf"
+#	llama_cuda_embed_port="8013"
+#	llama_cuda_embed_args="--embeddings -c 8192 -b 8192 -ub 8192"
+#
+# The GPU modules are loaded first when nothing has loaded them yet, in
+# the order they need.
+
+. /etc/rc.subr
+
+name=llama_cuda
+rcvar=llama_cuda_enable
+
+load_rc_config ${name}
+
+: ${llama_cuda_enable:=NO}
+: ${llama_cuda_profiles:=}
+: ${llama_cuda_model:=}
+: ${llama_cuda_host:=127.0.0.1}
+: ${llama_cuda_port:=8012}
+: ${llama_cuda_args:=}
+: ${llama_cuda_runas:=nobody}
+: ${llama_cuda_dbdir:=/var/db/llama_cuda}
+
+KMODDIR=/boot/modules
+
+if [ -n "$2" ]; then
+	profile="$2"
+	if [ -n "${llama_cuda_profiles}" ]; then
+		for v in enable model host port args runas dbdir; do
+			eval llama_cuda_${v}=\"\${llama_cuda_${profile}_${v}:-\${llama_cuda_${v}}}\"
+		done
+	else
+		echo "%%PREFIX%%/etc/rc.d/llama_cuda: extra argument ignored"
+		profile=
+	fi
+elif [ -n "${llama_cuda_profiles}" ] && [ -n "$1" ]; then
+	# fails when one profile fails, so status is 1 if any server is down
+	_rc=0
+	for profile in ${llama_cuda_profiles}; do
+		case "$1" in
+		one* | rcvar)
+			;;
+		*)
+			eval _enable=\"\${llama_cuda_${profile}_enable:-\${llama_cuda_enable}}\"
+			checkyesno _enable || continue
+			;;
+		esac
+		echo "===> llama_cuda profile: ${profile}"
+		%%PREFIX%%/etc/rc.d/llama_cuda $1 ${profile} || _rc=1
+	done
+	exit ${_rc}
+fi
+
+tag=${name}${profile:+_${profile}}
+pidfile=/var/run/${tag}.pid
+logfile=/var/log/${tag}.log
+procname=/usr/sbin/daemon
+command=/usr/sbin/daemon
+command_args="-f -R 10 -P ${pidfile} -o ${logfile} -t ${tag} \
+    -u ${llama_cuda_runas} /usr/bin/env HOME=${llama_cuda_dbdir} \
+    %%PREFIX%%/bin/llama-cuda llama-server -m ${llama_cuda_model} \
+    --host ${llama_cuda_host} --port ${llama_cuda_port} ${llama_cuda_args}"
+start_precmd=llama_cuda_prestart
+
+# the same order as the flare and vllm rc scripts
+llama_cuda_load_gpu()
+{
+	local d m smmu=gb10smmu
+
+	# the in-kernel SMMUv3 driver (kernel.GENERIC-IOMMU) replaces gb10smmu
+	if [ -n "$(sysctl -qn dev.smmu.0.%driver)" ]; then
+		smmu=
+		# the GPU's SMMUs stay off at boot (hint.smmu.N.disabled),
+		# FWSEC needs them to answer its ATS requests
+		for d in smmu1 smmu2; do
+			devctl enable ${d} 2> /dev/null
+		done
+	else
+		[ "$(kenv -q gb10smmu.mode)" = 2 ] || kenv gb10smmu.mode=2 > /dev/null
+	fi
+	[ "$(kenv -q hw.nvidiadrm.modeset)" = 1 ] || kenv hw.nvidiadrm.modeset=1 > /dev/null
+	for m in ${smmu} nvidia_gsp_ga10x_fw nvidia nvidia-modeset dmabuf \
+	    drm nvidia-drm nvidia_linux nvidia-uvm; do
+		kldstat -q -n ${m}.ko && continue
+		kldload ${KMODDIR}/${m}.ko || return 1
+		# the first open of the device boots the GPU firmware
+		if [ ${m} = nvidia ]; then
+			%%LOCALBASE%%/bin/nvrm-info --json > /dev/null || return 1
+		fi
+	done
+}
+
+llama_cuda_prestart()
+{
+	local e m
+
+	if [ -z "${llama_cuda_model}" ]; then
+		warn "llama_cuda${profile:+_${profile}}_model is not set"
+		return 1
+	fi
+	if [ ! -r "${llama_cuda_model}" ]; then
+		warn "no model at ${llama_cuda_model}"
+		return 1
+	fi
+	for m in linux64 linprocfs; do
+		kldload -n ${m} || return 1
+	done
+	# ggml finds its backends through /proc/self/exe
+	e=$(sysctl -qn compat.linux.emul_path)
+	if ! mount -p | awk -v t="${e:-/compat/linux}/proc" \
+	    '$2 == t && $3 == "linprocfs" { f = 1 } END { exit !f }'; then
+		warn "no linprocfs at ${e:-/compat/linux}/proc: set linux_enable=YES"
+		return 1
+	fi
+	llama_cuda_load_gpu || return 1
+	install -d -o ${llama_cuda_runas} -m 0700 ${llama_cuda_dbdir}
+}
+
+run_rc_command "$1"
