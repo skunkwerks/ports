@@ -1,11 +1,17 @@
 PORTNAME=	poudriere
-DISTVERSION=	3.4.99.20260425
-PORTREVISION=	1
+DISTVERSION=	3.4.99.20261215
+PORTREVISION=	0
 CATEGORIES=	ports-mgmt
 MASTER_SITES=	LOCAL/bdrewery/${PORTNAME}/ \
 		http://mirror.shatow.net/freebsd/${PORTNAME}/ \
 		GH
 PKGNAMESUFFIX=	-devel
+
+PATCH_SITES=	https://github.com/skunkwerks/poudriere/commit/
+PATCHFILES=	175591c6177c23811e1868d849b3e13fa02dec79.patch:-p1 \
+		c5d501f63166dc4c3fd64044459c14e1fd6a0054.patch:-p1 \
+		979c6f171eb6ab77a4c49665d35bbb99b3656900.patch:-p1 \
+		735539dfc274dc708a3dd910409d7154ae214881.patch:-p1
 
 MAINTAINER=	bdrewery@FreeBSD.org
 COMMENT=	Port build and test system
@@ -17,7 +23,7 @@ CONFLICTS_INSTALL=	poudriere
 
 USE_GITHUB=	yes
 GH_ACCOUNT=	freebsd
-GH_TAGNAME=	3.3.0-2565-g0198103a3
+GH_TAGNAME=	3.3.0-2693-ge4cdc89b7
 
 GNU_CONFIGURE=	yes
 ETCDIR=		${PREFIX}/etc/poudriere.d
