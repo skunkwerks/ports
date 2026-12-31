@@ -1,0 +1,437 @@
+#!/bin/sh
+
+# PROVIDE: flare
+# REQUIRE: LOGIN NETWORKING
+# KEYWORD: shutdown
+#
+# NVIDIA Flare serving a signed model core on the NVIDIA GB10 GPU, in the
+# Linux root %%FLARE_ROOT%%, alone or split over two Sparks with tensor
+# parallel 2.  Flare's RDMA transport runs natively beside it: flare-roced
+# drives the CX7 ports through base libibverbs and serves the Linux process
+# over a Unix socket in the root.
+#
+# One model at a time has the GPU: flare_model picks it.  Settings of the
+# model are flare_<model>_<setting>, and fall back to flare_<setting> for
+# those marked (model).  Put them in /etc/rc.conf.d/flare:
+#
+# flare_enable (bool):		Set to YES to start Flare at boot.  Default: NO
+# flare_model (name):		The model to serve: letters, digits and _.
+#				No default.
+# flare_rank (0|1):		0 holds the core and serves the API, 1 gets
+#				its part of the core from rank 0 over the
+#				cables.  Default: 0
+# flare_rendezvous (addr:port):	Rank 0's IPv4 address on the link and the
+#				rendezvous port, for a split.  Default: none,
+#				Flare runs alone
+# flare_link (iface):		The link to the other Spark.  Flare only takes
+#				RoCEv2 GIDs that hold an IPv4 address, so a
+#				split waits for one here.  Default: mce0
+# flare_root (path):		The Linux root.  Default: %%FLARE_ROOT%%
+# flare_models (path):		Host directory with the cores, mounted at
+#				/models in the root (rank 0).  Its child
+#				datasets are mounted too.  Default: /models/flare
+# flare_log (path):		Log file.  Default: /var/log/flare.log
+# flare_roced (path):		The native RDMA helper.
+#				Default: %%PREFIX%%/sbin/flare-roced
+# flare_<model>_core (path):	The core, below flare_models (rank 0).
+#				No default.
+# flare_<model>_publisher (name): The signed core's publisher, accepted with
+#				its key.  Default: none
+# flare_<model>_publisher_key (hex): The core's signing key, as "flare
+#				inspect" shows it (not the key in the
+#				core's publisher.json).  Default: none
+# flare_host (addr):		Listen address (rank 0, model).
+#				Default: 127.0.0.1
+# flare_port (port):		Listen port (rank 0, model).  Default: 8100
+# flare_deployment (name):	--deployment (rank 0, model).
+#				Default: gb10-tp2-cluster with a rendezvous,
+#				else none
+# flare_flags (str):		More options for "flare run" (model).
+#				Default: empty
+# flare_env (str):		More VAR=value for Flare (model).
+#				Default: empty
+# flare_warmup (n):		Requests of 800 tokens sent once rank 0 is
+#				ready; each logs its speed to flare_log.
+#				0 turns this off (rank 0, model).  Default: 2
+# flare_limits (str):		limits(1) options for Flare.  rc runs it in
+#				the daemon login class, whose memorylocked of
+#				128M is too small for some cores (Flash pins a
+#				180 MiB block).  Default: -l unlimited
+#
+# For example, Mistral 5 Nano split over two Sparks, on rank 0:
+#
+#	flare_enable="YES"
+#	flare_model="nano"
+#	flare_rendezvous="10.74.1.1:29800"
+#	flare_nano_core="nemochonk-nano-tp2/model.safetensors"
+#	flare_nano_publisher="aliasocracy"
+#	flare_nano_publisher_key="dc259b77...52b2"
+#
+# daemon(8) restarts Flare when it exits, so a rank that loses the other
+# (its Spark rebooted) starts again and waits at the rendezvous.  The GPU
+# modules are loaded at start, in the order they need, and are never
+# unloaded; ibcore and mlx5ib belong in kld_list, and are loaded here too if
+# they are not.  Only one engine can use the GPU: stop the vllm ones first.
+#
+# "service flare warmup" sends the flare_warmup requests now and waits for
+# them; start does the same in the background.
+
+. /etc/rc.subr
+
+name=flare
+rcvar=flare_enable
+
+load_rc_config $name
+
+: ${flare_enable:=NO}
+: ${flare_model:=}
+: ${flare_rank:=0}
+: ${flare_rendezvous:=}
+: ${flare_link:=mce0}
+: ${flare_root:=%%FLARE_ROOT%%}
+: ${flare_models:=/models/flare}
+: ${flare_log:=/var/log/flare.log}
+: ${flare_roced:=%%PREFIX%%/sbin/flare-roced}
+: ${flare_host:=127.0.0.1}
+: ${flare_port:=8100}
+: ${flare_deployment:=}
+: ${flare_flags:=}
+: ${flare_env:=}
+: ${flare_warmup:=2}
+: ${flare_limits:=-l unlimited}
+
+R=${flare_root}
+NVLINUX=%%LOCALBASE%%/lib/nvidia-gb10/linux
+KMODDIR=/boot/modules
+ROCED_SOCK=${R}/run/flare-roce/roced.sock
+roced_pidfile=/var/run/flare_roced.pid
+roced_log=/var/log/flare_roced.log
+warmup_pidfile=/var/run/flare_warmup.pid
+
+pidfile=/var/run/${name}.pid
+procname=/usr/sbin/daemon
+command=/usr/sbin/daemon
+start_precmd=flare_prestart
+start_postcmd=flare_poststart
+stop_cmd=flare_stop
+status_cmd=flare_status
+extra_commands=warmup
+warmup_cmd=flare_warmup
+
+# flare_setting NAME: flare_<model>_NAME, else flare_NAME
+flare_setting()
+{
+	eval "echo \"\${flare_${flare_model}_$1-\${flare_$1-}}\""
+}
+
+# mount_once TYPE OPTIONS SOURCE TARGET
+mount_once()
+{
+	mount -p | awk -v t="$4" '$2 == t { f = 1 } END { exit !f }' && return 0
+	mount -t "$1" ${2:+-o "$2"} "$3" "$4"
+}
+
+# the GPU modules, as the vllm rc scripts load them
+flare_load_gpu()
+{
+	local d m smmu=gb10smmu
+
+	# the in-kernel SMMUv3 driver (kernel.GENERIC-IOMMU) replaces gb10smmu
+	if [ -n "$(sysctl -qn dev.smmu.0.%driver)" ]; then
+		smmu=
+		# the GPU's SMMUs stay off at boot (hint.smmu.N.disabled),
+		# FWSEC needs them to answer its ATS requests
+		for d in smmu1 smmu2; do
+			devctl enable ${d} 2> /dev/null
+		done
+	else
+		[ "$(kenv -q gb10smmu.mode)" = 2 ] || kenv gb10smmu.mode=2 > /dev/null
+	fi
+	[ "$(kenv -q hw.nvidiadrm.modeset)" = 1 ] || kenv hw.nvidiadrm.modeset=1 > /dev/null
+	for m in ${smmu} nvidia_gsp_ga10x_fw nvidia nvidia-modeset dmabuf \
+	    drm nvidia-drm nvidia_linux nvidia-uvm; do
+		kldstat -q -n ${m}.ko && continue
+		kldload ${KMODDIR}/${m}.ko || return 1
+		# the first open of the device boots the GPU firmware
+		if [ ${m} = nvidia ]; then
+			%%LOCALBASE%%/bin/nvrm-info --json > /dev/null || return 1
+		fi
+	done
+}
+
+# Flare's GIDs need an IPv4 address on the link; the port can take a while
+# to come up after boot
+flare_wait_link()
+{
+	local n=0
+
+	until ifconfig ${flare_link} inet 2> /dev/null |
+	    grep -q 'inet ' && ifconfig ${flare_link} |
+	    grep -q 'status: active'; do
+		if [ ${n} -ge 60 ]; then
+			warn "no active IPv4 link on ${flare_link}"
+			return 1
+		fi
+		sleep 1
+		n=$((n + 1))
+	done
+}
+
+flare_mount()
+{
+	local mp
+
+	mount_once devfs "" devfs ${R}/dev || return 1
+	mkdir -p ${R}/dev/fd ${R}/dev/shm
+	mount_once fdescfs "" fdescfs ${R}/dev/fd || return 1
+	mount_once tmpfs mode=1777 tmpfs ${R}/dev/shm || return 1
+	mount_once linprocfs "" linprocfs ${R}/proc || return 1
+	mount_once linsysfs "" linsysfs ${R}/sys || return 1
+	# the host's driver libraries, as the container toolkit would provide them
+	mount_once nullfs ro ${NVLINUX}/lib64 ${R}/usr/local/nvidia/lib64 || return 1
+	# the CUDA shim, preloaded by /etc/ld.so.preload in the root
+	cmp -s ${NVLINUX}/shim.so ${R}/opt/flare/shim.so ||
+	    install -m 0555 ${NVLINUX}/shim.so ${R}/opt/flare/shim.so || return 1
+	[ "${flare_rank}" = 0 ] || return 0
+	mount_once nullfs ro ${flare_models} ${R}/models || return 1
+	# nullfs does not show the datasets mounted below it: mount them too
+	mount -p | awk -v c="${flare_models}/" \
+	    'index($2, c) == 1 { print $2 }' | while read -r mp; do
+		mount_once nullfs ro ${mp} ${R}/models/${mp#"${flare_models}"/} ||
+		    return 1
+	done
+}
+
+# the native RDMA helper. It describes the CX7 ports to Flare from sysctls
+# and the interfaces' addresses when it starts, so it starts after the link
+flare_roced_start()
+{
+	local n=0
+
+	if [ -z "$(check_pidfile ${roced_pidfile} ${procname})" ]; then
+		rm -f ${ROCED_SOCK}
+		/usr/sbin/daemon -f -R 5 -P ${roced_pidfile} -o ${roced_log} \
+		    -t flare_roced ${flare_roced} -r ${R} || return 1
+	fi
+	until [ -S ${ROCED_SOCK} ]; do
+		if [ ${n} -ge 100 ]; then
+			warn "flare-roced did not start, see ${roced_log}"
+			return 1
+		fi
+		sleep 0.1
+		n=$((n + 1))
+	done
+}
+
+flare_prestart()
+{
+	local m core run publisher key deployment
+
+	case "${flare_model}" in
+	"")
+		warn "flare_model is not set"
+		return 1
+		;;
+	*[!A-Za-z0-9_]*)
+		warn "flare_model ${flare_model}: letters, digits and _ only"
+		return 1
+		;;
+	esac
+	for m in vllm_gb10 vllm_qwen4; do
+		if [ -x %%PREFIX%%/etc/rc.d/${m} ] &&
+		    service ${m} onestatus > /dev/null 2>&1; then
+			warn "${m} is running: stop it first"
+			return 1
+		fi
+	done
+	if [ -n "${flare_rendezvous}" ] && [ ! -x ${flare_roced} ]; then
+		warn "no ${flare_roced}"
+		return 1
+	fi
+	for m in linux64 linprocfs linsysfs fdescfs nullfs tmpfs; do
+		kldload -n ${m} || return 1
+	done
+	flare_load_gpu || return 1
+	flare_mount || return 1
+
+	run="run"
+	if [ "${flare_rank}" = 0 ]; then
+		core=$(flare_setting core)
+		if [ -z "${core}" ]; then
+			warn "flare_${flare_model}_core is not set"
+			return 1
+		fi
+		if [ ! -f ${flare_models}/${core} ]; then
+			warn "no core at ${flare_models}/${core}"
+			return 1
+		fi
+		core=/models/${core}
+		run="run ${core} --host $(flare_setting host)"
+		run="${run} --port $(flare_setting port)"
+		[ -f ${R}${core%/*}/publisher.json ] &&
+		    run="${run} --publisher-keys ${core%/*}/publisher.json"
+		deployment=$(flare_setting deployment)
+		[ -z "${deployment}" ] && [ -n "${flare_rendezvous}" ] &&
+		    deployment=gb10-tp2-cluster
+		[ -n "${deployment}" ] && run="${run} --deployment ${deployment}"
+	fi
+	if [ -n "${flare_rendezvous}" ]; then
+		for m in ibcore mlx5ib; do
+			kldload -n ${m} || return 1
+		done
+		flare_wait_link || return 1
+		flare_roced_start || return 1
+		run="${run} --rank ${flare_rank} --rendezvous ${flare_rendezvous}"
+	fi
+	run="${run} --no-advertise"
+	publisher=$(flare_setting publisher)
+	key=$(flare_setting publisher_key)
+	[ -n "${publisher}" ] &&
+	    run="${run} --dangerously-accept-publisher ${publisher}"
+	[ -n "${key}" ] && run="${run} --dangerously-approve-key ${key}"
+	command_args="-f -R 10 -P ${pidfile} -o ${flare_log} -t ${name} \
+	    /usr/bin/env -i HOME=/root PATH=/opt/flare:/usr/bin \
+	    LD_LIBRARY_PATH=/usr/local/nvidia/lib64 \
+	    SHIM_MMAP_MIN_ADDR=/etc/mmap_min_addr \
+	    FLARE_ROCED=/run/flare-roce/roced.sock \
+	    FLARE_RDMA_SYSFS=/run/flare-roce/sys/class/infiniband \
+	    RUST_BACKTRACE=1 $(flare_setting env) \
+	    /usr/sbin/chroot ${R} /opt/flare/flare ${run} $(flare_setting flags)"
+}
+
+# flare_http METHOD PATH [BODY]: one request to rank 0's server, with base
+# nc(1), the response on stdout. nc must not half-close (-N): Flare drops
+# the request when it sees the end of its input
+flare_http()
+{
+	local h
+
+	h=$(flare_setting host)
+	case "${h}" in
+	0.0.0.0)	h=127.0.0.1 ;;
+	::)		h=::1 ;;
+	esac
+	{
+		printf '%s %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n' \
+		    "$1" "$2" "${h}"
+		printf 'Content-Type: application/json\r\n'
+		printf 'Content-Length: %d\r\n\r\n%s' ${#3} "$3"
+	} | nc -w 300 ${h} $(flare_setting port)
+}
+
+# Send flare_warmup requests once rank 0 answers /health, and log the
+# speed of each.  The first requests after a cold boot have been slower
+# (48 and 56 t/s, then 77 for Nano TP2), so they go here rather than to
+# users, and the log shows how each start went
+flare_warmup()
+{
+	local n i r body tok tps waited=0
+
+	[ "${flare_rank}" = 0 ] || return 0
+	n=$(flare_setting warmup)
+	case "${n}" in
+	""|*[!0-9]*)
+		warn "flare_warmup ${n}: a number of requests"
+		return 1
+		;;
+	esac
+	[ "${n}" -gt 0 ] || return 0
+	# rank 1 can take a long time to come; give up after an hour
+	until flare_http GET /health | head -1 | grep -q ' 200 '; do
+		if [ ${waited} -ge 3600 ] ||
+		    [ -z "$(check_pidfile ${pidfile} ${procname})" ]; then
+			echo "$(date '+%F %T') flare warmup: not ready, none sent"
+			return 1
+		fi
+		sleep 5
+		waited=$((waited + 5))
+	done
+	body='{"model":"warmup","max_tokens":800,"ignore_eos":true,'
+	body=${body}'"temperature":0.6,"messages":[{"role":"user","content":'
+	body=${body}'"Write a detailed history of the bicycle, from the draisine '
+	body=${body}'to modern carbon frames."}]}'
+	i=1
+	while [ ${i} -le ${n} ]; do
+		r=$(flare_http POST /v1/chat/completions "${body}" |
+		    tr ',' '\n')
+		tok=$(echo "${r}" | sed -n 's/.*"predicted_n":\([0-9]*\).*/\1/p')
+		tps=$(echo "${r}" |
+		    sed -n 's/.*"predicted_per_second":\([0-9]*\.*[0-9]\{0,2\}\).*/\1/p')
+		echo "$(date '+%F %T') flare warmup ${i}/${n}:" \
+		    "${tok:-no} tokens, ${tps:-?} t/s (ready after ${waited} s)"
+		i=$((i + 1))
+	done
+}
+
+flare_poststart()
+{
+	[ "${flare_rank}" = 0 ] || return 0
+	[ "$(flare_setting warmup)" != 0 ] || return 0
+	/usr/sbin/daemon -f -P ${warmup_pidfile} -o ${flare_log} \
+	    -t flare_warmup %%PREFIX%%/etc/rc.d/${name} warmup
+}
+
+# Flare processes chrooted into our root, so that this script never stops a
+# Flare of another root
+flare_pids()
+{
+	local p
+
+	pgrep -f '^/opt/flare/flare ' | while read p; do
+		[ "$(procstat -f ${p} 2> /dev/null |
+		    awk '$3 == "root" { print $NF }')" = "${R}" ] && echo ${p}
+	done
+}
+
+flare_status()
+{
+	local pid
+
+	pid=$(check_pidfile ${pidfile} ${procname})
+	if [ -n "${pid}" ]; then
+		echo "${name} is running as pid ${pid}, model ${flare_model}."
+	else
+		echo "${name} is not running."
+		return 1
+	fi
+}
+
+flare_stop()
+{
+	local pid rpid pids n pid_w
+
+	pid=$(check_pidfile ${pidfile} ${procname})
+	rpid=$(check_pidfile ${roced_pidfile} ${procname})
+	pids=$(flare_pids)
+	if [ -z "${pid}" ] && [ -z "${pids}" ] && [ -z "${rpid}" ]; then
+		echo "${name} not running?"
+		return 1
+	fi
+	echo "Stopping ${name}."
+	pid_w=$(check_pidfile ${warmup_pidfile} ${procname})
+	if [ -n "${pid_w}" ]; then
+		kill -TERM ${pid_w}
+		wait_for_pids ${pid_w}
+	fi
+	# the supervisor first, so that it does not start Flare again
+	[ -n "${pid}" ] && kill -TERM ${pid}
+	[ -n "${pids}" ] && kill -TERM ${pids} 2> /dev/null
+	n=0
+	while [ ${n} -lt 60 ] && [ -n "$(flare_pids)" ]; do
+		sleep 1
+		n=$((n + 1))
+	done
+	pids=$(flare_pids)
+	if [ -n "${pids}" ]; then
+		warn "still running after 60 s, killing ${pids}"
+		kill -KILL ${pids}
+	fi
+	# the helper after Flare: Flare drains its transport through it
+	if [ -n "${rpid}" ]; then
+		kill -TERM ${rpid}
+		wait_for_pids ${rpid}
+	fi
+	rm -f ${pidfile} ${roced_pidfile} ${warmup_pidfile}
+}
+
+run_rc_command "$1"

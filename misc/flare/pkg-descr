@@ -1,0 +1,11 @@
+Flare is NVIDIA's inference engine for signed model cores on the GB10
+(DGX Spark), with tensor parallel over two Sparks joined by their
+ConnectX-7 ports.
+
+Flare dlopens NVIDIA's Linux CUDA driver library, so it is built here as
+a Linux binary and installed in its own small Linux root, /compat/flare,
+holding glibc and libgcc_s from Ubuntu 24.04.  It runs there under the
+Linuxulator.  Its RDMA transport is served natively by flare-roced.
+
+This build carries patches for FreeBSD: RDMA through flare-roced over a
+Unix socket, and fallbacks for what linprocfs and linsysfs do not show.

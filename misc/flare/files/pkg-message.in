@@ -1,0 +1,19 @@
+[
+{ type: install
+  message: <<EOM
+The flare rc script runs Flare from %%FLARE_ROOT%% with the driver
+libraries of nvidia-kmod-gb10, and flare-roced for RDMA when the model is
+split over two Sparks.  flare_model picks the model, and its settings are
+flare_<model>_*, for example on rank 0 of a split:
+
+  sysrc -f /etc/rc.conf.d/flare flare_enable=YES flare_model=nano \
+      flare_rendezvous=10.74.1.1:29800 \
+      flare_nano_core=nemochonk-nano-tp2/model.safetensors
+
+Rank 0 needs the core below flare_models (/models/flare).  A split takes
+RoCEv2 GIDs with an IPv4 address only: give the link to the other Spark
+one, and load ibcore and mlx5ib at boot (kld_list).  See the comments at
+the top of %%PREFIX%%/etc/rc.d/flare.
+EOM
+}
+]
