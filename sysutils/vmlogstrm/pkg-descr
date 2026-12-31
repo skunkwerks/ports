@@ -1,0 +1,6 @@
+vmlogstrm reads logs from a VictoriaLogs server and prints each record
+as one line of tab separated fields, so grep, cut and awk can slice
+them. Every filter goes to the server as LogsQL: hosts, programs, levels
+and any other field by glob, with ! to exclude, phrases and regular
+expressions on the message, and a time window. -f follows new records
+as they come.
