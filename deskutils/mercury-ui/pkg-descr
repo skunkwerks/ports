@@ -1,0 +1,4 @@
+Mercury is a native Rust desktop app and agent engine for Hermes.
+
+It provides a graphical chat interface, local profile storage, and connections
+to accounts, API keys, custom endpoints, and remote gateways.
