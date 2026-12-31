@@ -1,0 +1,8 @@
+vllm-rs is the Rust front end of vLLM: an OpenAI and Anthropic compatible
+HTTP server that tokenises requests, renders chat templates, parses
+reasoning and tool calls, and talks to vLLM engine core processes over
+ZeroMQ.  vLLM starts it in place of its Python API server when
+VLLM_USE_RUST_FRONTEND is set.
+
+It is linked statically, so that a vLLM running in a Linux root under the
+Linuxulator can start it from there.
