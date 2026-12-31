@@ -1,6 +1,6 @@
 PORTNAME=	maki
 DISTVERSIONPREFIX=	v
-DISTVERSION=	0.8.2
+DISTVERSION=	0.8.3
 CATEGORIES=	devel
 
 MAINTAINER=	ghislain.potier@gpotier.org
@@ -16,6 +16,9 @@ USES=		cargo gmake perl5 pkgconfig python:build ssl
 USE_GITHUB=	yes
 GH_ACCOUNT=	tontinton
 USE_PERL5=	build
+
+CARGO_BUILD_ARGS+=	--config='profile.release.panic="unwind"'
+CARGO_INSTALL_ARGS+=	--config='profile.release.panic="unwind"'
 
 MAKE_ENV+=	PYO3_PYTHON=${PYTHON_CMD}
 # Compile-time switch (option_env!, upstream PR tontinton/maki#1776): `maki
