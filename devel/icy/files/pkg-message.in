@@ -1,0 +1,29 @@
+[
+{ type: install
+  message: <<EOM
+icy does not start without a secrets key. It encrypts what it stores about
+webhooks with it. Make a key, in a file that only root can read:
+
+  # umask 077
+  # printf 'ICY_SECRETS_KEY=%s\n' "$(icy admin generate-secrets-key)" \
+      > %%PREFIX%%/etc/icy.env
+
+Keep a copy of the key somewhere safe. Only the same key can read the
+webhook URLs, tokens and signing secrets that icy has stored.
+
+Add your ssh public key to the same file, as the first admin. icy reads it
+on its first start only:
+
+  ICY_INITIAL_ADMIN_KEYS="ssh-ed25519 AAAA..."
+
+Then enable and start icy:
+
+  # sysrc icy_enable=YES
+  # service icy start
+
+The data is in %%ICY_DBDIR%%, and icy writes its config.yaml there on its
+first start. It listens for ssh on port 23231 and for http on port 23232.
+See icy(1) and https://github.com/skunkwerks/icy for the rest.
+EOM
+}
+]

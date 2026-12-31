@@ -1,0 +1,53 @@
+#!/bin/sh
+
+# PROVIDE: icy
+# REQUIRE: LOGIN NETWORKING
+# KEYWORD: shutdown
+#
+# Add these lines to /etc/rc.conf.local or /etc/rc.conf to enable icy:
+#
+# icy_enable (bool):	Set to NO by default.
+#			Set it to YES to enable icy.
+# icy_user (user):	User to run as.
+#			Set to %%ICY_USER%% by default.
+# icy_group (group):	Group to run as.
+#			Set to %%ICY_GROUP%% by default.
+# icy_data_path (path):	Data directory, for the repositories, the
+#			database and the host keys.
+#			Set to %%ICY_DBDIR%% by default.
+# icy_env_file (path):	File of NAME=value lines for the environment of
+#			icy. It must set ICY_SECRETS_KEY, as icy does not
+#			start without it. Only root should read the file.
+#			Set to %%PREFIX%%/etc/icy.env by default.
+
+. /etc/rc.subr
+
+name="icy"
+rcvar="icy_enable"
+
+load_rc_config $name
+
+: ${icy_enable:="NO"}
+: ${icy_user:="%%ICY_USER%%"}
+: ${icy_group:="%%ICY_GROUP%%"}
+: ${icy_data_path:="%%ICY_DBDIR%%"}
+: ${icy_env_file:="%%PREFIX%%/etc/icy.env"}
+: ${icy_env:="ICY_DATA_PATH=${icy_data_path} HOME=${icy_data_path} PATH=%%LOCALBASE%%/bin:/usr/bin:/bin"}
+
+icy_chdir="${icy_data_path}"
+pidfile="/var/run/${name}/${name}.pid"
+procname="%%PREFIX%%/bin/icy"
+command="/usr/sbin/daemon"
+command_args="-f -S -T ${name} -p ${pidfile} ${procname} serve"
+start_precmd="icy_prestart"
+
+icy_prestart()
+{
+	if [ ! -r "${icy_env_file}" ]; then
+		err 1 "${icy_env_file} is missing. icy needs ICY_SECRETS_KEY, see pkg info -D icy"
+	fi
+	install -d -o "${icy_user}" -g "${icy_group}" -m 0750 "${icy_data_path}"
+	install -d -o "${icy_user}" -g "${icy_group}" -m 0755 "/var/run/${name}"
+}
+
+run_rc_command "$1"

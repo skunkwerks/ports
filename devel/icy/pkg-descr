@@ -1,0 +1,10 @@
+Icy is a self-hostable Git server for the command line and the web. It is
+a fork of Soft Serve.
+
+- clone and push over SSH, HTTP and the git protocol
+- browse repositories in a terminal over SSH, or in the web UI
+- Git LFS over HTTP and SSH
+- release files: attach build output to a tag, uploaded from CI with a token
+- webhooks with signed payloads, retries and a delivery log
+- users, repositories and access from ssh commands or from a config file
+- SQLite or PostgreSQL for its database
