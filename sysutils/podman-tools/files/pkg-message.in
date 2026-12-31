@@ -1,0 +1,27 @@
+When Podman uses the zfs storage driver, every image layer is a dataset
+under the storage dataset, and layers can be left behind by aborted
+builds or by the storage database and zfs drifting apart.  A daily
+periodic(8) script reconciles them:
+
+  %%PREFIX%%/etc/periodic/daily/500.podman-zfs-orphans
+
+It is disabled by default.  To enable it, add to /etc/periodic.conf:
+
+  daily_podman_zfs_orphans_enable="YES"
+
+Settings (defaults shown):
+
+  daily_podman_zfs_orphans_datasets="zroot/containers"
+  daily_podman_zfs_orphans_storage="/var/db/containers/storage"
+  daily_podman_zfs_orphans_min_age="86400"
+  daily_podman_zfs_orphans_dry_run="NO"
+  daily_podman_zfs_orphans_verbose="NO"
+
+Only layer datasets referenced by no image or container, that are not
+mounted, and that are older than min_age seconds are removed.  A layer
+that lives inside a running container's clone chain cannot be removed
+without destroying that container's layer, so it is reported as "pinned"
+and left in place.  Set dry_run to "YES" first to see what would be removed.
+The worker can be run by hand as root:
+
+  %%PREFIX%%/libexec/podman/zfs-orphans -n -v
