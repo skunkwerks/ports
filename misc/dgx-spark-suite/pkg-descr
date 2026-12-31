@@ -1,0 +1,16 @@
+Everything needed to run the NVIDIA DGX Spark (GB10 SoC) as a large
+language model server on FreeBSD arm64:
+
+- x11/nvidia-kmod-gb10: the GPU kernel modules and NVIDIA's Linux CUDA
+  libraries of the same version
+- x11/nvidia-kmod-gb10-uvm: the unified memory driver CUDA needs
+- misc/vllm-gb10: vLLM in a Linux root, with an rc.d script
+- misc/vllm-qwen4: vLLM for Qwen4 in a Linux root, with an rc.d script,
+  on one Spark or split over two
+- misc/vllm-rs: the native Rust API server front end for vLLM
+- misc/flare: NVIDIA Flare in a Linux root, with an rc.d script
+- misc/flare-roced: Flare's native RDMA helper for the CX7 ports
+- misc/llama-cpp-cuda: llama.cpp with CUDA in a Linux root, with an
+  rc.d script for small helper models next to vLLM or Flare
+- net-mgmt/dgx-spark-prometheus: a Prometheus exporter for GPU and
+  system metrics
