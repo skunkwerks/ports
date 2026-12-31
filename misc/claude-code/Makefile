@@ -4,8 +4,13 @@ PORTREVISION=	1
 CATEGORIES=	misc # machine-learning
 # The linux-x64 package is fetched regardless of our own architecture,
 # because we extract the actual NodeJS code from it anyway.
-MASTER_SITES=	https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/
-DISTFILES=	claude-code-linux-x64-${DISTVERSION}.tgz
+MASTER_SITES=	https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/ \
+		https://registry.npmjs.org/${NODE_PTY_NAME}/-/:pty \
+		https://registry.npmjs.org/node-addon-api/-/:addon
+DISTFILES=	claude-code-linux-x64-${DISTVERSION}.tgz \
+		node-pty-${NODE_PTY_VERSION}.tgz:pty \
+		node-addon-api-${NODE_ADDON_API_VERSION}.tgz:addon
+EXTRACT_ONLY=	${DISTFILES:Nnode-pty-*:Nnode-addon-api-*:C/:[^:]+$$//}
 
 MAINTAINER=	yuri@FreeBSD.org
 COMMENT=	Agentic coding tool from Anthropic that lives in your terminal
@@ -23,8 +28,6 @@ LICENSE_PERMS_Proprietary=	dist-mirror pkg-mirror auto-accept
 
 # post-extract runs unhare to unpack the JS out of the Bun binary, so the
 # dependency has to be satisfied by the extract phase rather than the build one.
-FETCH_DEPENDS=	${LOCALBASE}/bin/jq:textproc/jq \
-		${LOCALBASE}/share/certs/ca-root-nss.crt:security/ca_root_nss
 EXTRACT_DEPENDS=${LOCALBASE}/bin/unhare:archivers/unhare
 BUILD_DEPENDS=	npm:www/npm
 RUN_DEPENDS=	${LOCALBASE}/bin/bash:shells/bash \
@@ -40,10 +43,8 @@ CPE_PRODUCT=	${PORTNAME:tl:S/-/_/g}
 # install it into the package's node_modules.
 NODE_PTY_NAME=		@devm33/node-pty
 NODE_PTY_VERSION=	1.0.9
-NODE_PTY_DISTFILE=	claude-code-node-pty-${NODE_PTY_VERSION}.tar.gz
-DISTFILES+=		${NODE_PTY_DISTFILE}
-
-NPMJS_FETCH_SCRIPT=	${PORTSDIR}/Tools/scripts/npmjs-fetch-with-dependencies.sh
+NODE_ADDON_API_VERSION=	7.1.1
+NODE_PTY_SRC=		${WRKDIR}/node-pty-${NODE_PTY_VERSION}/node_modules/${NODE_PTY_NAME}
 
 # Since 2.1.271 the Ink renderer builds its cell grid through
 # Bun.ant.CellSegmenter, an Anthropic-private Bun API that exists only inside
@@ -93,14 +94,12 @@ NPM_EXTRACT_WRKSRC=	${EXTRACTED_JS}
 
 SUB_FILES=	claude
 
-pre-fetch:
-	@if ! [ -f ${DISTDIR}/${NODE_PTY_DISTFILE} ]; then \
-		${ECHO_MSG} "====> Fetching node-pty dependency tarball..."; \
-		${SETENV} TMPDIR=${WRKDIR} LOCALBASE=${LOCALBASE} ${NPMJS_FETCH_SCRIPT} \
-			${NODE_PTY_NAME} ${NODE_PTY_VERSION} \
-			${FILESDIR}/package-lock-node-pty.json \
-			${DISTDIR}/${NODE_PTY_DISTFILE}; \
-	fi
+post-extract:
+	@${MKDIR} ${NODE_PTY_SRC}/node_modules/node-addon-api
+	@${TAR} -xf ${DISTDIR}/node-pty-${NODE_PTY_VERSION}.tgz \
+		-C ${NODE_PTY_SRC} --strip-components 1
+	@${TAR} -xf ${DISTDIR}/node-addon-api-${NODE_ADDON_API_VERSION}.tgz \
+		-C ${NODE_PTY_SRC}/node_modules/node-addon-api --strip-components 1
 
 do-build:
 	@${ECHO_MSG} "====> Building node-pty..."
