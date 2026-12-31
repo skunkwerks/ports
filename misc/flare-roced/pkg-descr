@@ -1,0 +1,9 @@
+flare-roced runs the RoCE proxy of NVIDIA Flare natively on FreeBSD.
+
+Flare runs in a Linux root under the Linuxulator, for the NVIDIA Linux
+CUDA driver library. Its multi-host transport polls a doorbell region
+that the GPU writes and posts RDMA writes on the ConnectX-7 ports.
+flare-roced does that part with the base system libibverbs and mlx5
+provider: it shares the region with Flare through a file in the root,
+takes the control calls over a Unix socket, and describes the RDMA
+devices to Flare as Linux sysfs would.

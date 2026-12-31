@@ -1,0 +1,7 @@
+===>  License APACHE20 accepted by the user
+===>   flare-roced-0.1.0.20261219 depends on file: /usr/local/sbin/pkg - found
+===> Fetching all distfiles required by flare-roced-0.1.0.20261219 for building
+===>  Extracting for flare-roced-0.1.0.20261219
+=> SHA256 Checksum OK for flare-roced-96eea0715820.tar.gz.
+===>  Moving crates to /usr/ports/misc/flare-roced/work/flare-roced-96eea0715820//cargo-crates
+CARGO_CRATES=	libc-0.2.191
