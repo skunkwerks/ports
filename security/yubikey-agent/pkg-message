@@ -1,0 +1,55 @@
+[
+{ type: install
+  message: <<EOM
+yubikey-agent talks to the YubiKey through pcscd(8), and asks for the
+PIN with a pinentry program.
+
+1. Install a pinentry that suits your session, for example:
+
+     pkg install pinentry-qt6       # X11 or Wayland
+     pkg install pinentry-curses    # a terminal only
+
+   yubikey-agent runs the program in the first pinentry-program line
+   of ~/.gnupg/gpg-agent.conf, or "pinentry" from PATH when there is
+   none. gpg-agent need not run. gpg-agent itself uses the last such
+   line, so keep only one in that file.
+
+2. Enable and start pcscd:
+
+     sysrc pcscd_enable=YES
+     service pcscd start
+
+   pcsc-lite is built with polkit by default. Its policy lets only a
+   client in an active local session use the reader.
+
+   When security.bsd.see_other_uids=0 is set, pcscd cannot access
+   the device via polkit. To let every local user use the reader, turn
+   polkit off in pcscd:
+
+     sysrc pcscd_flags="--disable-polkit"
+     service pcscd restart
+
+3. Set up the YubiKey once. This creates the keys, setting both PIN & PUK:
+
+     yubikey-agent -setup
+
+4. Start the agent from your desktop or login session, so that the
+   pinentry can reach your display or terminal:
+
+     yubikey-agent -l ~/.ssh/yubikey-agent.sock &
+     export SSH_AUTH_SOCK=~/.ssh/yubikey-agent.sock
+     ssh-add -L
+
+   A graphical pinentry needs DISPLAY or WAYLAND_DISPLAY in the
+   agent's environment. A terminal pinentry needs GPG_TTY, as in
+   "export GPG_TTY=$(tty)", and opens on that terminal.
+
+The agent asks for the PIN when it first uses the YubiKey. Each
+signature then needs a touch.
+
+Do not also load OpenSC with a PKCS11Provider line in ssh_config, or with
+"ssh-add -s". ssh itself then asks for the PIN, and the two compete for
+the YubiKey.
+EOM
+}
+]
