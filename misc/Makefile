@@ -609,6 +609,7 @@
     SUBDIR += py-mistral-common
     SUBDIR += py-mistralai
     SUBDIR += py-mistralai-otel-observability
+    SUBDIR += py-mistralai-vibe-harness
     SUBDIR += py-mixpanel
     SUBDIR += py-ml-collections
     SUBDIR += py-mlflow-skinny

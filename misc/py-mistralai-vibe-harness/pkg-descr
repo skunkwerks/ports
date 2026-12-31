@@ -1,0 +1,6 @@
+The Unified Harness is the agent runtime behind Mistral Vibe: it runs
+agent sessions, tool calls, sub-agents, sandboxed processes and MCP
+servers, and persists sessions to disk. It is installed as
+mistralai.vibe.harness, with a native core written in Rust and bound
+to Python through PyO3. The core embeds V8 through deno_core to run
+JavaScript and TypeScript tool code.
