@@ -1,0 +1,12 @@
+vLLM, the large language model server, for the NVIDIA GB10 GPU of the DGX
+Spark on FreeBSD arm64.
+
+NVIDIA ships CUDA for Linux only, so vLLM runs from a Linux root: the
+eugr/spark-vllm-b12x container image (Ubuntu 24.04, PyTorch with CUDA 13,
+vLLM with the b12x kernels), unpacked into /compat/vllm-gb10 and run as a
+Linuxulator chroot.  NVIDIA's Linux libcuda of the same version as the
+FreeBSD kernel modules, a CUDA shim and an io_uring stand-in are preloaded.
+
+An rc.d script loads the GPU modules, mounts what the root needs and
+serves nvidia/Qwen3.8-Flash-Next-FP4-Local with the settings from its
+model card.  The checkpoint is not part of the package.
