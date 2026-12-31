@@ -1,0 +1,11 @@
+--- pyproject.toml.orig	2026-12-26 13:20:20 UTC
++++ pyproject.toml
+@@ -15,7 +15,7 @@ requires-python = ">=3.11"
+ description = "python bindings for the miniaudio library and its decoders (mp3, flac, ogg vorbis, wav)"
+ readme = "README.md"
+ requires-python = ">=3.11"
+-license = "MIT"
++license = {text = "MIT"}
+ authors = [
+     {name = "Irmen de Jong", email = "irmen@razorvine.net"}
+ ]

@@ -1,0 +1,3 @@
+pyminiaudio provides Python bindings, through cffi, for miniaudio, a
+single-file C library for audio playback and capture. It also decodes
+MP3, FLAC, WAV and Ogg Vorbis files, and can stream from them.
