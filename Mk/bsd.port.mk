@@ -990,6 +990,10 @@ FreeBSD_MAINTAINER=	portmgr@FreeBSD.org
 # PKG_COMPRESSION_LEVEL
 #				- the compression level to use when creating a package, see
 #				  pkg-create(8) for valid values
+# PKG_COMPRESSION_THREADS
+#				- the number of threads to use when compressing a package,
+#				  0 for all CPUs, see pkg-create(8) -T.
+#				  Default: ${MAKE_JOBS_NUMBER}
 #
 # End of the list of all variables that need to be defined in a port.
 # Most port authors should not need to understand anything after this point.
@@ -2221,6 +2225,7 @@ PKG_COMPRESSION_FORMAT?=	tar
 .    else
 PKG_COMPRESSION_FORMAT?=	tzst
 .    endif
+PKG_COMPRESSION_THREADS?=	${MAKE_JOBS_NUMBER}
 
 # where pkg(8) stores its data
 PKG_DBDIR?=		/var/db/pkg
@@ -3498,7 +3503,7 @@ ${_PLIST}.${sp}: ${TMPPLIST}
 
 ${WRKDIR_PKGFILE${_SP.${sp}}}:	${_PLIST}.${sp} create-manifest ${WRKDIR}/pkg
 	@echo "===>   Building ${PKGNAME${_SP.${sp}}}"
-	@if ! ${SETENV} ${PKG_ENV} ${PKG_CREATE} ${PKG_CREATE_ARGS} -T${MAKE_JOBS_NUMBER} -m ${METADIR}.${sp} -p ${_PLIST}.${sp} -o ${WRKDIR}/pkg ${PKGNAME}; then \
+	@if ! ${SETENV} ${PKG_ENV} ${PKG_CREATE} ${PKG_CREATE_ARGS} -T${PKG_COMPRESSION_THREADS} -m ${METADIR}.${sp} -p ${_PLIST}.${sp} -o ${WRKDIR}/pkg ${PKGNAME}; then \
 		cd ${.CURDIR} && eval ${MAKE} delete-package >/dev/null; \
 		exit 1; \
 	fi
