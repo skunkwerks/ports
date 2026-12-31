@@ -1,6 +1,6 @@
---- src/cpuset.c.orig	2025-10-18 09:24:05 UTC
+--- src/cpuset.c.orig	2026-11-25 20:54:46 UTC
 +++ src/cpuset.c
-@@ -51,7 +51,11 @@ void ha_cpuset_and(struct hap_cpuset *dst, struct hap_
+@@ -56,7 +56,11 @@ void ha_cpuset_and(struct hap_cpuset *dst, struct hap_
  	CPU_AND(&dst->cpuset, &dst->cpuset, &src->cpuset);
  
  #elif defined(CPUSET_USE_FREEBSD_CPUSET)

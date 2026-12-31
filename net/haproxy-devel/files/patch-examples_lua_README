@@ -1,0 +1,16 @@
+--- examples/lua/README.orig	2026-12-04 21:44:18 UTC
++++ examples/lua/README
+@@ -5,3 +5,13 @@ They can be loaded with the 'lua-load' keyword like th
+ 
+     lua-load /path/to/lua_script.lua
+ 
++Files:
++
++    acme-dns01.lua          dns-01 challenge handling for the ACME client.
++                            Loaded with "require" by the provider scripts,
++                            so the directory must be on lua-prepend-path.
++    acme-cloudflare.lua     dns-01 provider for the Cloudflare DNS API
++    acme-gandi-livedns.lua  dns-01 provider for the Gandi LiveDNS API
++    event_handler.lua       event_hdl subscription examples
++    mailers.lua             email alerts for the "mailers" section
++    trisdemo.lua            a tris game served by an applet
