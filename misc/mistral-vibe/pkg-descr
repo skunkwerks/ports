@@ -1,0 +1,8 @@
+Mistral Vibe is an open-source coding agent for the terminal. Describe
+what you want, and it reads your code, edits files and runs commands,
+asking before it does anything risky.
+
+The terminal UI is written in Rust and talks to a Python app server
+that hosts sessions, tools, MCP servers, skills and sub-agents. Besides
+the vibe command, vibe-acp lets editors that speak the Agent Client
+Protocol, such as Zed, use Vibe as their agent.

@@ -320,6 +320,7 @@
     SUBDIR += minidnn
     SUBDIR += minuet
     SUBDIR += mirmon
+    SUBDIR += mistral-vibe
     SUBDIR += mmdnn
     SUBDIR += mmv
     SUBDIR += mnn
