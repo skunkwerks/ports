@@ -19,6 +19,8 @@ TEST_DEPENDS=	${PYTHON_PKGNAMEPREFIX}pytest-asyncio>=0.21.0:devel/py-pytest-asyn
 USES=		python:3.10+
 USE_PYTHON=	autoplist concurrent pep517 pytest
 
+CONFLICTS_INSTALL=	${PYTHON_PKGNAMEPREFIX}agent-client-protocol1
+
 NO_ARCH=	yes
 
 .include <bsd.port.mk>
