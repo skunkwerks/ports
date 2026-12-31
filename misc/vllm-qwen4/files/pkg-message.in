@@ -1,0 +1,40 @@
+[
+{ type: install
+  message: <<EOM
+The checkpoint is not packaged (about 56 GiB).  Put Qwen/Qwen4-35B-A3B-FP8
+into a ZFS dataset of its own, shards 1-11 (the n-gram table, read in
+small rows from disk) with recordsize=4K and the rest with 1M, then point
+the rc script at it (its own dataset lets the rc script drop its cached
+pages before each start).  With the fetch script of the dgx tools
+(tools/tools/dgx/linux/dgx-fetch-model.sh in the source branch):
+
+  zfs create -o recordsize=4K -o mountpoint=/models/hf/Qwen4-35B-A3B-FP8 \
+      zroot/models/qwen4-35b-a3b-fp8
+  export REPO=Qwen/Qwen4-35B-A3B-FP8 \
+      REV=4d35041fcd017a5608bd83bb65388757919d029c
+  ONLY='model-000(0[1-9]|1[01])-of-' sh dgx-fetch-model.sh fetch \
+      /models/hf/Qwen4-35B-A3B-FP8
+  zfs set recordsize=1M zroot/models/qwen4-35b-a3b-fp8
+  sh dgx-fetch-model.sh fetch /models/hf/Qwen4-35B-A3B-FP8
+
+  sysrc -f /etc/rc.conf.d/vllm_qwen4 \
+      vllm_qwen4_model=/models/hf/Qwen4-35B-A3B-FP8
+
+Then, with vllm_gb10 stopped (one vLLM at a time has the GPU):
+
+  service vllm_qwen4 onestart
+
+The first start fills the compile caches in %%VLLM_CACHE%%.  Watch
+/var/log/vllm_qwen4.log for "Application startup complete".  The API
+listens on 127.0.0.1:8000, served names "qwen4" and "Qwen4-35B-A3B-FP8".
+
+Two Sparks, one model (tensor parallel 2): the same checkpoint path on
+both, and on both vllm_qwen4_tp=2, vllm_qwen4_master=<rank 0's address on
+the direct link> and vllm_qwen4_link=<the link interface>; rank 1 sets
+vllm_qwen4_node_rank=1.  See the head of the rc.d script.  vLLM's
+environment is in %%PREFIX%%/etc/vllm-qwen4/vllm-qwen4.env.
+
+The GPU modules are loaded by the rc.d script and never unloaded.
+EOM
+}
+]
