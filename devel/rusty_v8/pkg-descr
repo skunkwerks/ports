@@ -1,0 +1,10 @@
+rusty_v8 is the Rust binding to the V8 JavaScript engine, published on
+crates.io as the v8 crate. Its build script normally downloads a
+prebuilt static V8 library, which upstream does not provide for FreeBSD.
+
+This port builds that library from source once and installs it, with
+the matching generated Rust bindings, so other ports can link against
+it by setting RUSTY_V8_ARCHIVE and RUSTY_V8_SRC_BINDING_PATH instead of
+compiling V8 themselves. It is built with the simdutf feature and with
+a thread-local storage model that also allows linking it into shared
+libraries, such as Python extension modules.

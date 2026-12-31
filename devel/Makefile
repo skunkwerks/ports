@@ -8676,6 +8676,7 @@
     SUBDIR += rust-script
     SUBDIR += rustc-demangle
     SUBDIR += rustup-init
+    SUBDIR += rusty_v8
     SUBDIR += rvi
     SUBDIR += rvm
     SUBDIR += rxcpp
