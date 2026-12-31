@@ -1,0 +1,8 @@
+Dario Code is a native Rust implementation of the Claude Code command
+line coding agent. It reads the same ~/.claude configuration, so
+CLAUDE.md files, permission rules, hooks, plugins, skills and MCP
+servers work unchanged, and sessions can be resumed from either tool.
+
+It needs no Node.js or Bun runtime, starts faster and uses less memory
+than the reference client, and has Anthropic telemetry and remote
+feature flag fetches removed.
