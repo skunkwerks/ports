@@ -30,6 +30,17 @@ E=$(sysctl -qn compat.linux.emul_path)
     echo "llama-cuda: no linprocfs at ${E:-/compat/linux}/proc," \
     "ggml finds no backends" >&2
 
+# The Linuxulator cuts the soft open files limit to
+# compat.linux.default_openfiles (1024) when it equals the hard limit. A
+# parent that leaves hundreds of descriptors open (Claude Code has ~700)
+# then fills the table, and CUDA fails with "busy or unavailable". A soft
+# limit below the hard one is kept as is.
+h=$(ulimit -H -n)
+if [ "$(ulimit -S -n)" = "$h" ] &&
+    { [ "$h" = unlimited ] || [ "$h" -gt 8192 ]; }; then
+	ulimit -S -n 8192
+fi
+
 # set here, not with env(1): FreeBSD's rtld would preload the Linux shim
 # into env itself
 LD_LIBRARY_PATH=${R}/usr/lib/aarch64-linux-gnu:${NV}/lib64

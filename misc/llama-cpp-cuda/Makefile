@@ -1,6 +1,7 @@
 PORTNAME=	llama-cpp-cuda
 DISTVERSIONPREFIX=	b
 DISTVERSION=	13368
+PORTREVISION=	1
 CATEGORIES=	misc linux
 MASTER_SITES=	https://github.com/ggml-org/llama.cpp/releases/download/${DISTVERSIONFULL}/:llama \
 		${UBUNTU_POOL}/g/glibc/:glibc \
