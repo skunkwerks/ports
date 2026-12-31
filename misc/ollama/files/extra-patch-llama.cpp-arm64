@@ -1,0 +1,44 @@
+--- ggml/src/CMakeLists.txt.orig	2026-11-23 16:34:38 UTC
++++ ggml/src/CMakeLists.txt
+@@ -519,7 +519,7 @@ if (GGML_CPU_ALL_VARIANTS)
+             ggml_add_cpu_backend_variant(sapphirerapids SSE42 AVX F16C FMA AVX2 BMI2 AVX512 AVX512_VBMI AVX512_VNNI AVX512_BF16 AMX_TILE AMX_INT8)
+         endif()
+     elseif(GGML_SYSTEM_ARCH STREQUAL "ARM")
+-        if (CMAKE_SYSTEM_NAME MATCHES "Linux")
++        if (CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD")
+             # Many of these features are optional so we build versions with popular
+             # combinations and name the backends based on the version they were
+             # first released with
+--- ggml/src/ggml-feats.h.orig	2026-11-23 16:34:38 UTC
++++ ggml/src/ggml-feats.h
+@@ -52,6 +52,8 @@
+ 
+ #elif defined(__APPLE__)
+ #include <sys/sysctl.h>
++#elif defined(__FreeBSD__)
++#include <sys/auxv.h>
+ #elif defined(_WIN32)
+ #include <windows.h>
+ 
+@@ -157,6 +159,21 @@ static inline ggml_feats_arch64_runtime_t ggml_feats_g
+ 
+     // Apple does not support userspace non-streaming SVE; keep SVE vector length unknown.
+     runtime_feat.sve_cnt = 0;
++#elif defined(__FreeBSD__)
++    unsigned long hwcap  = 0;
++    unsigned long hwcap2 = 0;
++
++    elf_aux_info(AT_HWCAP, &hwcap, sizeof(hwcap));
++    elf_aux_info(AT_HWCAP2, &hwcap2, sizeof(hwcap2));
++
++    runtime_feat.has_dotprod = !!(hwcap & HWCAP_ASIMDDP);
++    runtime_feat.has_fp16    = !!(hwcap & HWCAP_FPHP) && !!(hwcap & HWCAP_ASIMDHP);
++    runtime_feat.has_sve     = !!(hwcap & HWCAP_SVE);
++    runtime_feat.has_sve2    = !!(hwcap2 & HWCAP2_SVE2);
++    runtime_feat.has_i8mm    = !!(hwcap2 & HWCAP2_I8MM);
++    runtime_feat.has_svei8mm = !!(hwcap2 & HWCAP2_SVEI8MM);
++    runtime_feat.has_sme     = !!(hwcap2 & HWCAP2_SME);
++    runtime_feat.has_sme2    = !!(hwcap2 & HWCAP2_SME2);
+ #elif defined (_WIN32)
+     runtime_feat.has_dotprod = IsProcessorFeaturePresent(PF_ARM_V82_DP_INSTRUCTIONS_AVAILABLE) != 0;
+     runtime_feat.has_fp16    = IsProcessorFeaturePresent(PF_ARM_V82_FP16_INSTRUCTIONS_AVAILABLE) != 0;
